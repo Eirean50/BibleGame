@@ -4,19 +4,44 @@ import 'package:flame/components.dart';
 
 import 'sword_sound.dart';
 
-/// Scene-owned reveal cues. Continuous water/wind/nature loops are disabled;
-/// the game-owned musical score supplies the background audio.
+/// Scene-owned cues and chase rain. Water/wind/nature loops remain disabled;
+/// the game owns the continuous musical score.
 class GenesisAudio extends Component {
-  GenesisAudio({SwordSound? reveal, SwordSound? footsteps})
-    : _reveal = reveal ?? SwordSound(asset: revealAsset, volume: 0.55),
-      _footsteps = footsteps ?? SwordSound(asset: footstepsAsset, volume: 0.32);
+  GenesisAudio({
+    SwordSound? reveal,
+    SwordSound? footsteps,
+    SwordSound? thunder,
+    SwordSound? explosion,
+    SwordSound? rain,
+  }) : _reveal = reveal ?? SwordSound(asset: revealAsset, volume: 0.55),
+       _footsteps =
+           footsteps ?? SwordSound(asset: footstepsAsset, volume: 0.32),
+       _thunder = thunder ?? SwordSound(asset: thunderAsset, volume: 0.70),
+       _explosion =
+           explosion ?? SwordSound(asset: explosionAsset, volume: 0.65),
+       _rain = rain ?? SwordSound(asset: rainAsset, volume: 0.28, loop: true);
 
   static const revealAsset = 'audio/genesis_reveal.wav';
   static const footstepsAsset = 'audio/genesis_footsteps.wav';
-  static const assets = [revealAsset, footstepsAsset];
+  static const thunderAsset = 'audio/genesis_thunder.wav';
+  static const explosionAsset = 'audio/genesis_explosion.wav';
+  static const rainAsset = 'audio/genesis_rain.wav';
+  static const assets = [
+    revealAsset,
+    footstepsAsset,
+    thunderAsset,
+    explosionAsset,
+    rainAsset,
+  ];
 
   final SwordSound _reveal;
   final SwordSound _footsteps;
+  final SwordSound _thunder;
+  final SwordSound _explosion;
+  final SwordSound _rain;
+  bool _raining = false;
+  bool _rainPlaying = false;
+  int _lastThunder = 0;
   int _lastStep = -1;
   bool _suspended = true;
   bool _active = false;
@@ -43,6 +68,10 @@ class GenesisAudio extends Component {
     _suspended = true;
     unawaited(_reveal.stop());
     unawaited(_footsteps.stop());
+    unawaited(_thunder.stop());
+    unawaited(_explosion.stop());
+    _rainPlaying = false;
+    unawaited(_rain.stop());
   }
 
   /// A single creation chime for a visual miracle in the active scene.
@@ -54,9 +83,35 @@ class GenesisAudio extends Component {
     if (_active && !_disposed && !_suspended) unawaited(_footsteps.play());
   }
 
+  void thunderMoment() {
+    if (_active && !_disposed && !_suspended) unawaited(_thunder.play());
+  }
+
+  void explosionMoment() {
+    if (_active && !_disposed && !_suspended) unawaited(_explosion.play());
+  }
+
+  void stormStep(int thunderCount) {
+    if (_disposed) return;
+    _raining = true;
+    _playRainIfNeeded();
+    if (thunderCount > _lastThunder) {
+      _lastThunder = thunderCount;
+      thunderMoment();
+    }
+  }
+
+  void _playRainIfNeeded() {
+    if (_raining && !_rainPlaying && _active && !_suspended && !_disposed) {
+      _rainPlaying = true;
+      unawaited(_rain.play());
+    }
+  }
+
   void resumeAudio() {
     if (!_active || _disposed || !_suspended) return;
     _suspended = false;
+    _playRainIfNeeded();
   }
 
   void disposeAudio() {
@@ -65,6 +120,9 @@ class GenesisAudio extends Component {
     _active = false;
     unawaited(_reveal.dispose());
     unawaited(_footsteps.dispose());
+    unawaited(_thunder.dispose());
+    unawaited(_explosion.dispose());
+    unawaited(_rain.dispose());
   }
 
   @override

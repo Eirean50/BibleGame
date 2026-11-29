@@ -24,6 +24,79 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'Chase suspense fades from judgment and resumes without earlier tracks',
+    () {
+      final judgment = _Sound();
+      final chase = _Sound();
+      final music = GenesisMusic(
+        sound: _Sound(),
+        serpentSound: _Sound(),
+        awakeningSound: _Sound(),
+        judgmentSound: judgment,
+        chaseSound: chase,
+      );
+      music.useJudgmentTheme();
+      music.update(0.6);
+      music.useChaseTheme();
+      music.useChaseTheme();
+      music.update(0.6);
+      expect(judgment.gain, closeTo(0.5, 0.001));
+      expect(chase.gain, closeTo(0.5, 0.001));
+      expect(chase.plays, 1);
+      music.pause();
+      music.update(30);
+      music.resume();
+      music.update(0.6);
+      expect(chase.gain, 1);
+      expect(judgment.gain, 0);
+      music.pause();
+      music.resume();
+      music.useJudgmentTheme();
+      expect(judgment.plays, 2);
+      expect(chase.plays, 3);
+      music.dispose();
+      expect(chase.disposals, 1);
+    },
+  );
+
+  test('Judgment replaces awakening once and survives pause and ending', () {
+    final peaceful = _Sound();
+    final serpent = _Sound();
+    final awakening = _Sound();
+    final judgment = _Sound();
+    final music = GenesisMusic(
+      sound: peaceful,
+      serpentSound: serpent,
+      awakeningSound: awakening,
+      judgmentSound: judgment,
+    );
+    music.start();
+    music.useAwakeningTheme();
+    music.update(0.8);
+    music.useJudgmentTheme();
+    music.useJudgmentTheme();
+    expect(judgment.plays, 1);
+    music.update(0.3);
+    expect(awakening.gain, closeTo(0.5, 0.001));
+    expect(judgment.gain, closeTo(0.5, 0.001));
+    music.pause();
+    music.update(10);
+    expect(judgment.gain, closeTo(0.5, 0.001));
+    music.resume();
+    music.update(0.3);
+    expect(awakening.gain, 0);
+    expect(judgment.gain, 1);
+    music.start();
+    music.pause();
+    music.resume();
+    expect(awakening.plays, 2);
+    expect(judgment.plays, 3);
+    music.dispose();
+    music.dispose();
+    expect(judgment.disposals, 1);
+  });
+
+  test(
     'Awakening crossfades once and remains selected after pause and ending',
     () {
       final peaceful = _Sound();
@@ -132,6 +205,8 @@ void main() {
     GenesisMusic.asset: 32.0,
     GenesisMusic.serpentAsset: 31.7,
     GenesisMusic.awakeningAsset: 23.7,
+    GenesisMusic.judgmentAsset: 16.0,
+    GenesisMusic.chaseAsset: 24.0,
   }.entries) {
     test('${track.key} is audible without clipping or a seam click', () async {
       final data = await rootBundle.load('assets/${track.key}');

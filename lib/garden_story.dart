@@ -37,6 +37,17 @@ const gardenStoryScript = [
   '[3:11] He said, "Who told you that you were naked? Have you eaten from the tree of which I commanded you not to eat?"',
   '[3:12] The man said, "The woman whom you gave to be with me, she gave me fruit from the tree, and I ate."',
   '[3:13] Then the LORD God said to the woman, "What is this that you have done?" The woman said, "The serpent tricked me, and I ate."',
+  '[3:14] The LORD God said to the serpent, "Because you have done this, cursed are you among all animals and among all wild creatures; upon your belly you shall go, and dust you shall eat all the days of your life."',
+  '[3:15] I will put enmity between you and the woman, and between your offspring and hers; he will strike your head, and you will strike his heel."',
+  '[3:16] To the woman he said, "I will greatly increase your pangs in childbearing; in pain you shall bring forth children, yet your desire shall be for your husband, and he shall rule over you."',
+  '[3:17] And to the man he said, "Because you have listened to the voice of your wife, and have eaten of the tree about which I commanded you, \'You shall not eat of it,\' cursed is the ground because of you; in toil you shall eat of it all the days of your life;',
+  '[3:18] thorns and thistles it shall bring forth for you; and you shall eat the plants of the field.',
+  '[3:19] By the sweat of your face you shall eat bread until you return to the ground, for out of it you were taken; you are dust, and to dust you shall return."',
+  '[3:20] The man named his wife Eve, because she was the mother of all living.',
+  '[3:22] Then the LORD God said, "See, the man has become like one of us, knowing good and evil; and now, he might reach out his hand and take also from the tree of life, and eat, and live forever"--',
+  '[3:23] therefore the LORD God sent him forth from the garden of Eden, to till the ground from which he was taken.',
+  '[3:24] He drove out the man; and at the east of the garden of Eden he placed the cherubim, and a sword flaming and turning to guard the way to the tree of life.',
+  '[3:21] And the LORD God made garments of skins for the man and for his wife, and clothed them.',
 ];
 
 class GardenStory extends NarratedScene {
@@ -48,6 +59,8 @@ class GardenStory extends NarratedScene {
     bool revealGarden = false,
     this.onSerpentScene,
     this.onAwakening,
+    this.onJudgment,
+    this.onChase,
   }) : audio = audio ?? GenesisAudio(),
        backdrop = GardenStoryBackdrop(revealGarden: revealGarden),
        super(
@@ -60,10 +73,15 @@ class GardenStory extends NarratedScene {
   final GenesisAudio audio;
   final VoidCallback? onSerpentScene;
   final VoidCallback? onAwakening;
+  final VoidCallback? onJudgment;
+  final VoidCallback? onChase;
+  bool _chaseMusicStarted = false;
   bool _awakeningMusicStarted = false;
   bool _serpentMusicStarted = false;
   bool _fruitChimePlayed = false;
   bool _footstepsPlayed = false;
+  bool _explosionPlayed = false;
+  double _clothedHold = 0;
   final int gardenStartIndex;
   @override
   final GardenStoryBackdrop backdrop;
@@ -77,6 +95,10 @@ class GardenStory extends NarratedScene {
   @override
   void onTextChanged() {
     backdrop.showScene(math.max(0, textIndex - gardenStartIndex));
+    if (backdrop.currentScene == 24) {
+      onJudgment?.call();
+      audio.thunderMoment();
+    }
     // The timed tree insert displays Eve's entire warning for its full hold.
     if (backdrop.currentScene == 13) dialogue.skip();
     refreshSceneLayout();
@@ -105,20 +127,50 @@ class GardenStory extends NarratedScene {
     18 => 'THEY HIDE AMONG THE TREES...',
     19 => 'THEY COME OUT FROM HIDING...',
     22 || 23 => 'THEY ANSWER...',
+    24 => 'THE LORD ADDRESSES THE SERPENT...',
+    25 => 'THE SERPENT VANISHES...',
+    >= 26 && <= 32 => 'THEY FLEE THROUGH THE GARDEN...',
+    33 => 'THE WAY TO EDEN IS SEALED...',
+    34 => 'GOD CLOTHES THEM...',
     _ => 'REVEALING THE SCENE...',
   };
 
   @override
   void updateTree(double dt) {
+    final holdClothed =
+        backdrop.currentScene == 34 &&
+        !isTyping &&
+        backdrop.encounter.flight.fullyClothed;
     final couldAdvance = canAdvance;
     final wasVisible = isNarrationVisible;
     super.updateTree(dt);
+    if (backdrop.currentScene == 33 && !isTyping) {
+      backdrop.encounter.flight.exile.begin();
+    }
     if (!_fruitChimePlayed && backdrop.fruitShineStarted) {
       _fruitChimePlayed = true;
       audio.revealMoment();
     }
     if (backdrop.forbiddenReturnReady) super.advance();
     final confrontation = backdrop.encounter.confrontation;
+    if (confrontation.flightStarted) {
+      if (!_chaseMusicStarted) {
+        _chaseMusicStarted = true;
+        onChase?.call();
+      }
+      audio.stormStep(backdrop.encounter.flight.storm.thunderCount);
+    }
+    if (backdrop.currentScene == 25 && !isTyping) {
+      confrontation.igniteSerpent();
+    }
+    if (!_explosionPlayed && confrontation.serpentGone) {
+      _explosionPlayed = true;
+      audio.explosionMoment();
+      audio.thunderMoment();
+    }
+    if (backdrop.currentScene == 25 && confrontation.canLeaveScene) {
+      super.advance();
+    }
     if (!_footstepsPlayed && confrontation.footstepsStarted) {
       _footstepsPlayed = true;
       audio.walkingMoment();
@@ -159,6 +211,10 @@ class GardenStory extends NarratedScene {
       audio.revealMoment();
     }
     if (!couldAdvance && canAdvance) refreshHint();
+    if (holdClothed) {
+      _clothedHold += math.max(0, dt);
+      if (_clothedHold >= 1.5) finishCutscene();
+    }
   }
 }
 
@@ -207,6 +263,7 @@ class GardenStoryBackdrop extends PositionComponent {
         15 => encounter.fruitActors.holdingFinished,
         16 => encounter.fruitActors.eatingFinished,
         17 => encounter.fruitActors.awarenessFinished,
+        >= 26 => encounter.flight.canLeaveScene,
         >= 18 => encounter.confrontation.canLeaveScene,
         _ => true,
       };
@@ -244,6 +301,7 @@ class GardenStoryBackdrop extends PositionComponent {
     if (index == 16) encounter.fruitActors.beginEating();
     if (index == 17) encounter.fruitActors.beginAwareness();
     if (index >= 18) encounter.confrontation.showScene(index);
+    if (index >= 26) encounter.flight.showScene(index);
   }
 
   @override

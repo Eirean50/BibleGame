@@ -26,8 +26,17 @@ class _Sound extends SwordSound {
 class _Sounds {
   final reveal = _Sound();
   final footsteps = _Sound();
-  List<_Sound> get all => [reveal, footsteps];
-  GenesisAudio audio() => GenesisAudio(reveal: reveal, footsteps: footsteps);
+  final thunder = _Sound();
+  final explosion = _Sound();
+  final rain = _Sound();
+  List<_Sound> get all => [reveal, footsteps, thunder, explosion, rain];
+  GenesisAudio audio() => GenesisAudio(
+    reveal: reveal,
+    footsteps: footsteps,
+    thunder: thunder,
+    explosion: explosion,
+    rain: rain,
+  );
 }
 
 // Keep the real application's audio lifecycle, without playing its war intro.
@@ -53,6 +62,33 @@ Future<void> _mountScene(WidgetTester tester, _GenesisGame game) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Rain resumes, but thunder cues do not replay on resume', (
+    tester,
+  ) async {
+    final sounds = _Sounds();
+    final audio = sounds.audio();
+    final game = _GenesisGame(audio);
+    await _mountScene(tester, game);
+    expect(sounds.rain.plays, 0);
+    audio.stormStep(0);
+    audio.stormStep(0);
+    expect(sounds.rain.plays, 1);
+    audio.stormStep(1);
+    audio.stormStep(1);
+    expect(sounds.thunder.plays, 1);
+    audio.pauseAudio();
+    expect(sounds.rain.stops, 1);
+    audio.resumeAudio();
+    audio.stormStep(1);
+    expect(sounds.rain.plays, 2);
+    expect(sounds.thunder.plays, 1);
+    audio.stormStep(2);
+    expect(sounds.thunder.plays, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(sounds.rain.disposals, 1);
+  });
 
   testWidgets(
     'Creation has only reveal cues and never restarts effects on resume',
@@ -126,6 +162,10 @@ void main() {
         await _mountScene(tester, game);
         expect(sounds.reveal.plays, 0);
         audio.walkingMoment();
+        audio.thunderMoment();
+        audio.explosionMoment();
+        expect(sounds.explosion.plays, 1);
+        expect(sounds.thunder.plays, 1);
         expect(sounds.footsteps.plays, 1);
         game.lifecycleStateChange(AppLifecycleState.inactive);
         expect(sounds.reveal.stops, 1);
@@ -133,6 +173,8 @@ void main() {
         game.pauseEngine();
         expect(sounds.reveal.plays, 0);
         expect(sounds.footsteps.plays, 1); // Never replay footsteps on resume.
+        expect(sounds.explosion.plays, 1);
+        expect(sounds.thunder.plays, 1);
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(milliseconds: 200));
         expect(sounds.all.every((sound) => sound.disposals == 1), isTrue);

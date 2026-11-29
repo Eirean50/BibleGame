@@ -57,6 +57,8 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       'prepared/adampoint-solid.png',
       'prepared/evepoint-solid.png',
       'prepared/snake.png',
+      'prepared/wasteland.png',
+      'prepared/sadadameve-solid.png',
       'kingdom.png',
       'heaven.png',
       'prepared/angel_avatar.png',
@@ -95,6 +97,8 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
           return eden = EdenCutscene(
             onSerpentScene: genesisMusic.useSerpentTheme,
             onAwakening: genesisMusic.useAwakeningTheme,
+            onJudgment: genesisMusic.useJudgmentTheme,
+            onChase: genesisMusic.useChaseTheme,
             onFinished: () => router.pushReplacementNamed('ending'),
           );
         }, maintainState: false),

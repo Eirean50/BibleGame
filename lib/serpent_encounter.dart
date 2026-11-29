@@ -8,6 +8,7 @@ import 'forbidden_tree_backdrop.dart';
 import 'keyed_art.dart';
 import 'forbidden_fruit_actors.dart';
 import 'garden_confrontation.dart';
+import 'garden_flight.dart';
 
 /// A timed field walk, five-second tree insert, and approach to the serpent.
 class SerpentEncounter extends PositionComponent {
@@ -20,9 +21,11 @@ class SerpentEncounter extends PositionComponent {
       confrontation = GardenConfrontation(
         characterPaint: evePaint,
         completed: storyComplete,
-      );
+      ),
+      flight = GardenFlight(completed: storyComplete);
   final ForbiddenFruitActors fruitActors;
   final GardenConfrontation confrontation;
+  final GardenFlight flight;
 
   static const firstWalkDuration = 4.0;
   static const fadeDuration = 1.0;
@@ -143,7 +146,7 @@ class SerpentEncounter extends PositionComponent {
 
   @override
   Future<void> onLoad() async {
-    await addAll([field, forbidden, fruitActors, confrontation]);
+    await addAll([field, forbidden, fruitActors, confrontation, flight]);
     for (final layer in field.layers.values) {
       layer.opacity = 1;
     }
@@ -175,7 +178,17 @@ class SerpentEncounter extends PositionComponent {
     fruitActors.size.setFrom(size);
     fruitActors.updateTree(dt);
     confrontation.size.setFrom(size);
+    final wasFleeing = confrontation.flightStarted;
     confrontation.updateTree(dt);
+    flight.size.setFrom(size);
+    if (confrontation.flightStarted) {
+      if (!flight.active) flight.showScene(25);
+      final flightStep = wasFleeing
+          ? dt
+          : (confrontation.burnElapsed - GardenConfrontation.burnDuration)
+                .clamp(0.0, math.max(0.0, dt));
+      flight.updateTree(flightStep.toDouble());
+    }
   }
 
   @override
@@ -186,6 +199,14 @@ class SerpentEncounter extends PositionComponent {
     final viewport = Offset.zero & size.toSize();
     canvas.save();
     canvas.clipRect(viewport);
+    if (confrontation.flightStarted) {
+      flight.size.setFrom(size);
+      flight.renderLandscape(canvas, field);
+      flight.render(canvas);
+      confrontation.renderBlast(canvas);
+      canvas.restore();
+      return;
+    }
     field.renderTree(canvas);
     final ground = size.y * 0.91;
     final treeHeight = math.min(size.y * 0.85, size.x * 0.52);
@@ -228,27 +249,35 @@ class SerpentEncounter extends PositionComponent {
         );
         canvas.restore();
       }
-      final snakeHeight = treeHeight * 0.28;
-      canvas.save();
-      // Face Eve, with the supplied branch resting against the tree's left fork.
-      canvas.translate(
-        treeRect.left + treeWidth * 0.40,
-        treeRect.top + treeHeight * 0.61,
-      );
-      canvas.scale(-1, 1);
-      _snakeFrames[snakeFrame].render(
-        canvas,
-        size: Vector2(snakeHeight * 440 / 510, snakeHeight),
-        anchor: Anchor.bottomCenter,
-        overridePaint: Paint()..filterQuality = FilterQuality.none,
-      );
-      canvas.restore();
+      if (confrontation.serpentTransfer == 0) {
+        final snakeHeight = treeHeight * 0.28;
+        canvas.save();
+        // Face Eve, with the supplied branch resting against the tree's left fork.
+        canvas.translate(
+          treeRect.left + treeWidth * 0.40,
+          treeRect.top + treeHeight * 0.61,
+        );
+        canvas.scale(-1, 1);
+        _snakeFrames[snakeFrame].render(
+          canvas,
+          size: Vector2(snakeHeight * 440 / 510, snakeHeight),
+          anchor: Anchor.bottomCenter,
+          overridePaint: Paint()..filterQuality = FilterQuality.none,
+        );
+        canvas.restore();
+      }
     }
     final eveHeight = math.min(size.y * 0.34, size.x * 0.27);
     final crop = _eveCrops[eveFrame];
     if (confrontation.active) {
       canvas.drawRect(viewport, Paint()..color = const Color(0x2B101225));
+      if (confrontation.judgmentActive) _renderJudgmentSky(canvas, viewport);
       confrontation.render(canvas);
+      if (confrontation.serpentTransfer > 0 &&
+          !confrontation.serpentInHand &&
+          !confrontation.serpentGone) {
+        _renderSummonedSerpent(canvas, treeRect);
+      }
     } else if (fruitActors.hasFruit) {
       fruitActors.size.setFrom(size);
       fruitActors.render(canvas);
@@ -291,6 +320,93 @@ class SerpentEncounter extends PositionComponent {
       }
       canvas.restore();
     }
+    canvas.restore();
+  }
+
+  void _renderJudgmentSky(Canvas canvas, Rect viewport) {
+    final time = confrontation.judgmentElapsed;
+    final darkness = (time / 0.45).clamp(0.0, 1.0);
+    canvas.drawRect(
+      viewport,
+      Paint()..color = Color.fromRGBO(12, 10, 30, 0.48 * darkness),
+    );
+    // Stepped cloud silhouettes match the scenery's pixel art.
+    for (var layer = 0; layer < 2; layer++) {
+      final cloud = Path()
+        ..moveTo(0, 0)
+        ..lineTo(size.x, 0);
+      for (var i = 24; i >= 0; i--) {
+        final bottom =
+            size.y *
+            (0.07 +
+                layer * 0.055 +
+                0.022 * math.sin(i * 0.8 + layer * 2 + time * 0.12));
+        cloud.lineTo(size.x * (i + 1) / 25, bottom);
+        cloud.lineTo(size.x * i / 25, bottom);
+      }
+      cloud.close();
+      canvas.drawPath(
+        cloud,
+        Paint()..color = Color.fromRGBO(24, 22, 43, 0.65 * darkness),
+      );
+    }
+    // One lightning strike, followed by its fading glow and thunder tail.
+    final flash = (1 - time / 0.55).clamp(0.0, 1.0);
+    if (flash <= 0) return;
+    final bolt = Path()
+      ..moveTo(size.x * 0.57, 0)
+      ..lineTo(size.x * 0.52, size.y * 0.13)
+      ..lineTo(size.x * 0.56, size.y * 0.12)
+      ..lineTo(size.x * 0.48, size.y * 0.32)
+      ..lineTo(size.x * 0.51, size.y * 0.19);
+    for (final width in [9.0, 2.0]) {
+      canvas.drawPath(
+        bolt,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = Color.fromRGBO(
+            220,
+            218,
+            255,
+            flash * (width == 9 ? 0.30 : 0.95),
+          ),
+      );
+    }
+    canvas.drawRect(
+      viewport,
+      Paint()..color = Color.fromRGBO(224, 224, 255, flash * 0.24),
+    );
+  }
+
+  void _renderSummonedSerpent(Canvas canvas, Rect treeRect) {
+    final t = confrontation.serpentTransfer;
+    final originalHeight = treeRect.height * 0.28;
+    final height =
+        originalHeight + (confrontation.heldSerpentHeight - originalHeight) * t;
+    final start = Offset(
+      treeRect.left + treeRect.width * 0.40,
+      treeRect.top + treeRect.height * 0.61,
+    );
+    // The coil rests on the raised hand; the tail hangs below it.
+    final end = confrontation.serpentHand + Offset(0, height * 0.28);
+    final position =
+        Offset.lerp(start, end, t)! -
+        Offset(0, math.sin(t * math.pi) * size.y * 0.18);
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    canvas.scale(-1, 1);
+    // Leave the protruding branch ends in the tree as the serpent is lifted.
+    final width = height * 440 / 510;
+    canvas.clipRect(
+      Rect.fromLTWH(-width * 0.35, -height, width * 0.68, height),
+    );
+    _snakeFrames[0].render(
+      canvas,
+      size: Vector2(height * 440 / 510, height),
+      anchor: Anchor.bottomCenter,
+      overridePaint: Paint()..filterQuality = FilterQuality.none,
+    );
     canvas.restore();
   }
 

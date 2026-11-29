@@ -17,9 +17,31 @@ Rebuild with `dart tool/generate_serpent_music.dart`.
 `genesis_awakening_music.wav`: original 23.7-second suspense loop with faster
 low pulses, uneasy string chords and high repeating notes. After Eve and Adam
 both bite, it replaces the serpent theme with a 0.8-second crossfade, alongside
-their startled reaction. It stays selected through Genesis 3:7 and the final
-field, including pause/resume. Rebuild with
+their startled reaction. It stays selected through Genesis 3:7–13, including
+pause/resume, until the judgment theme begins in 3:14. Rebuild with
 `dart tool/generate_awakening_music.dart`. No wind or wave ambience is used.
+
+`genesis_judgment_music.wav`: original 16-second intense score with rapid string
+figures, low brass chords and pounding drums. Genesis 3:14 crossfades to this
+track over 0.6 seconds and retains it in the ending and after pause/resume.
+`genesis_thunder.wav` is a separate five-second thunder strike and rumble,
+triggered once with the lightning at the start of 3:14. It stops on backgrounding
+or exit and never replays on resume. Generate both with
+`dart tool/generate_judgment_audio.dart`.
+
+`genesis_explosion.wav`: original three-second impact, bass boom and debris tail.
+It plays once with thunder when the burning serpent disappears after Genesis
+3:15, then the chase starts. Backgrounding and exiting stop both effects;
+resuming does not repeat them. Rebuild with `dart tool/generate_explosion_audio.dart`.
+
+`genesis_chase_music.wav`: original 24-second suspense loop with low minor
+strings, quick bass pulses and descending bells. It crossfades from the judgment
+score over 1.2 seconds when the chase starts and remains selected through 3:21.
+`genesis_rain.wav`: a quiet 12-second rain loop beneath the score. The storm uses
+the thunder effect 0.35 seconds after each lightning strike, with 7.8 seconds
+between strikes. Rain and music stop on backgrounding and resume on return;
+thunder cues are never replayed on resume. Generate the two loops with
+`dart tool/generate_storm_audio.dart`.
 
 The Genesis effects are `genesis_reveal.wav`, a short chime for visual
 reveals, and `genesis_footsteps.wav`, six quiet dry steps during Jesus's

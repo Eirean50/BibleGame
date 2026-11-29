@@ -2,13 +2,18 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 /// Local wind motion for the clouds and plume painted into bg_sky.png.
 /// A textured mesh moves selected regions without rectangular crop seams or
 /// duplicating clouds. The mountains, image edges and horizon stay anchored.
 class SkyMotion {
   SkyMotion(ui.Image image) {
+    // CanvasKit's ImageShader disposes the image passed to its constructor.
+    // Give each sky its own handle instead of the shared Flame cache image.
+    _shaderImage = image.clone();
     _shader = ui.ImageShader(
-      image,
+      _shaderImage,
       ui.TileMode.clamp,
       ui.TileMode.clamp,
       Float64List.fromList([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
@@ -78,6 +83,8 @@ class SkyMotion {
   final _smokeWeight = Float32List(_count);
   final _indices = Uint16List(_columns * _rows * 6);
   late final ui.ImageShader _shader;
+  late final ui.Image _shaderImage;
+  bool _disposed = false;
   final _paint = ui.Paint()..isAntiAlias = false;
   double _time = 0;
 
@@ -91,7 +98,7 @@ class SkyMotion {
   void update(double dt) => _time += dt;
 
   void render(ui.Canvas canvas, double opacity) {
-    if (opacity <= 0) return;
+    if (_disposed || opacity <= 0) return;
     for (var i = 0; i < _count; i++) {
       final x = _rest[i * 2];
       final y = _rest[i * 2 + 1];
@@ -119,5 +126,12 @@ class SkyMotion {
     mesh.dispose();
   }
 
-  void dispose() => _shader.dispose();
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _paint.shader = null;
+    _shader.dispose();
+    // Native shaders retain their own image reference; release our clone too.
+    if (!kIsWeb) _shaderImage.dispose();
+  }
 }

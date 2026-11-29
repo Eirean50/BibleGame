@@ -46,7 +46,7 @@ Future<void> capturePreview(
 }
 
 void main() {
-  testWidgets('Screen taps continue from Genesis 3:1 through 3:13', (
+  testWidgets('Screen taps continue from Genesis 3:1 through 3:21', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -76,7 +76,8 @@ void main() {
     expect(story.canAdvance, isTrue);
     for (var line = 11; line < gardenStoryScript.length; line++) {
       expect(story.textIndex, line);
-      expect(story.dialogue.text, startsWith('[3:${line - 10}]'));
+      final verse = line < 31 ? line - 10 : [22, 23, 24, 21][line - 31];
+      expect(story.dialogue.text, startsWith('[3:$verse]'));
       if (line == 13) {
         expect(
           story.isTyping,
@@ -101,7 +102,7 @@ void main() {
         0,
       ); // Start taking the fruit after the serpent finishes speaking.
       game.update(
-        line == 16
+        line == 16 || line == 33
             ? 12
             : line == 18
             ? 5
@@ -175,13 +176,24 @@ void main() {
       var finishes = 0;
       var serpentCues = 0;
       var awakeningCues = 0;
+      var judgmentCues = 0;
+      var chaseCues = 0;
       final cue = _CueSound();
       final footsteps = _CueSound();
+      final thunder = _CueSound();
+      final explosion = _CueSound();
       final story = GardenStory(
         onSerpentScene: () => serpentCues++,
         onAwakening: () => awakeningCues++,
+        onJudgment: () => judgmentCues++,
+        onChase: () => chaseCues++,
         onFinished: () => finishes++,
-        audio: GenesisAudio(reveal: cue, footsteps: footsteps),
+        audio: GenesisAudio(
+          reveal: cue,
+          footsteps: footsteps,
+          thunder: thunder,
+          explosion: explosion,
+        ),
       );
       final game = FlameGame(children: [story]);
       final key = GlobalKey();
@@ -231,6 +243,13 @@ void main() {
           expect(story.backdrop.encounter.confrontation.evePointing, isFalse);
           game.update(0.5);
           expect(story.backdrop.encounter.confrontation.evePointing, isFalse);
+        }
+        if (line == 25) {
+          expect(
+            story.backdrop.encounter.confrontation.serpentBurning,
+            isFalse,
+          );
+          expect(story.backdrop.encounter.confrontation.serpentGone, isFalse);
         }
         if (story.isTyping) story.advance();
         if (const [1, 2, 3, 5, 8, 10, 13, 14].contains(line)) {
@@ -468,6 +487,110 @@ void main() {
           expect(story.canFinish, isTrue);
           expect(footsteps.plays, 1);
         }
+        if (line == 24) {
+          tester.view.physicalSize = const Size(960, 540);
+          await tester.pumpAndSettle();
+          await capturePreview(tester, game, key, 'genesis-judgment-lightning');
+          expect(judgmentCues, 1);
+          expect(thunder.plays, 1);
+          expect(confrontation.judgmentActive, isTrue);
+          expect(confrontation.jesusShocked, isFalse);
+          expect(confrontation.serpentInHand, isFalse);
+          story.advance();
+          expect(finishes, 0);
+          game.update(1.55);
+          expect(confrontation.serpentTransfer, closeTo(0.5, 0.001));
+          await capturePreview(tester, game, key, 'genesis-serpent-summoned');
+          story.advance();
+          expect(story.textIndex, 24);
+          game.update(1.45);
+          expect(confrontation.serpentInHand, isTrue);
+          expect(story.canFinish, isTrue);
+          expect(judgmentCues, 1);
+          expect(thunder.plays, 1);
+        }
+        if (line == 25) {
+          tester.view.physicalSize = const Size(960, 540);
+          await tester.pumpAndSettle();
+          expect(confrontation.serpentInHand, isTrue);
+          expect(confrontation.serpentGone, isFalse);
+          game.update(0); // The final word starts the fire.
+          expect(confrontation.serpentBurning, isTrue);
+          story.advance();
+          expect(story.textIndex, 25);
+          game.update(0.8);
+          await capturePreview(tester, game, key, 'genesis-serpent-fire');
+          expect(explosion.plays, 0);
+          game.update(0.8);
+          expect(confrontation.serpentGone, isTrue);
+          expect(confrontation.serpentInHand, isFalse);
+          expect(explosion.plays, 1);
+          expect(thunder.plays, 2);
+          expect(story.backdrop.encounter.flight.active, isTrue);
+          expect(chaseCues, 1);
+          await capturePreview(tester, game, key, 'genesis-serpent-explosion');
+          story.advance();
+          expect(story.textIndex, 25);
+          game.update(1.0);
+          expect(story.textIndex, 26);
+          continue;
+        }
+        if (line >= 26) {
+          final flight = story.backdrop.encounter.flight;
+          final before = flight.travelTime;
+          if (line < 33) {
+            expect(flight.isRunning, isTrue);
+            if (line < 32) expect(flight.lionVisible, isTrue);
+            game.update(2);
+            expect(flight.travelTime, greaterThan(before));
+            expect(flight.fullyClothed, isFalse);
+          } else if (line == 33) {
+            tester.view.physicalSize = const Size(960, 540);
+            await tester.pumpAndSettle();
+            game.update(0);
+            expect(flight.exile.started, isTrue);
+            expect(flight.exile.coupleCleared, isFalse);
+            story.advance();
+            expect(story.textIndex, 33);
+            game.update(0.5);
+            await capturePreview(tester, game, key, 'genesis-dark-cave');
+            game.update(2.7);
+            expect(flight.exile.coupleCleared, isTrue);
+            expect(flight.exile.entranceSealed, isFalse);
+            game.update(1);
+            expect(flight.exile.barrierRise, inExclusiveRange(0, 1));
+            expect(flight.exile.angelVisible, isFalse);
+            await capturePreview(tester, game, key, 'genesis-cave-rising');
+            game.update(1.2);
+            expect(flight.exile.entranceSealed, isTrue);
+            expect(flight.exile.barrierRise, 1);
+            expect(flight.exile.angelArrived, isFalse);
+            game.update(1.5);
+            await capturePreview(tester, game, key, 'genesis-angel-descending');
+            story.advance();
+            expect(story.textIndex, 33);
+            game.update(2.4);
+            expect(flight.exile.angelArrived, isTrue);
+            expect(flight.isSad, isTrue);
+            expect(flight.fullyClothed, isFalse);
+            expect(story.canAdvance, isTrue);
+          } else {
+            game.update(0.8);
+            expect(flight.isRunning, isFalse);
+            story.advance();
+            expect(finishes, 0);
+            game.update(0.8);
+            await capturePreview(tester, game, key, 'genesis-clothing-change');
+            game.update(1.4);
+            expect(flight.fullyClothed, isTrue);
+            expect(flight.lionVisible, isFalse);
+            expect(flight.exile.entranceSealed, isTrue);
+            expect(flight.isSad, isTrue);
+          }
+          expect(explosion.plays, 1);
+          expect(thunder.plays, 2 + flight.storm.thunderCount);
+          expect(chaseCues, 1);
+        }
         for (final size in [
           const Size(960, 540),
           const Size(320, 568),
@@ -495,6 +618,10 @@ void main() {
           );
           expect(story.textIndex, 14);
         } else {
+          if (line == 34) {
+            game.update(1.5);
+            expect(finishes, 1); // Clothing leads into the fade automatically.
+          }
           story.advance();
         }
       }

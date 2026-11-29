@@ -64,6 +64,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       'genesis_music.wav',
       'genesis_serpent_music.wav',
       'genesis_awakening_music.wav',
+      'genesis_judgment_music.wav',
+      'genesis_chase_music.wav',
+      'genesis_thunder.wav',
+      'genesis_explosion.wav',
+      'genesis_rain.wav',
     ]) {
       AudioCache.instance.loadedFiles['audio/$name'] = kIsWeb
           ? Uri.parse('assets/assets/audio/$name')

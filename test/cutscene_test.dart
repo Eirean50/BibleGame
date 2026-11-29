@@ -49,12 +49,16 @@ void main() {
     final soundtrack = _MusicSound();
     final serpentTrack = _MusicSound();
     final awakeningTrack = _MusicSound();
+    final judgmentTrack = _MusicSound();
+    final chaseTrack = _MusicSound();
     final game = await mountGame(
       tester,
       music: GenesisMusic(
         sound: soundtrack,
         serpentSound: serpentTrack,
         awakeningSound: awakeningTrack,
+        judgmentSound: judgmentTrack,
+        chaseSound: chaseTrack,
       ),
     );
     expect(soundtrack.plays, 1);
@@ -180,6 +184,10 @@ void main() {
         game.update(10);
         game.update(10);
       }
+      if (i == 25) {
+        expect(eden.backdrop.currentScene, 26);
+        continue;
+      }
       if (eden.isTyping) eden.advance();
       eden.advance();
     }
@@ -199,17 +207,26 @@ void main() {
     expect(game.router.currentRoute.name, 'ending');
     expect(serpentTrack.plays, 1);
     expect(awakeningTrack.plays, 1);
+    expect(judgmentTrack.plays, 1);
+    expect(chaseTrack.plays, 1);
     expect(soundtrack.plays, 1);
     expect(game.router.stack, hasLength(1));
     expect(game.descendants().whereType<Level1>(), isEmpty);
     final ending = game.descendants().whereType<GardenEnding>().single;
     expect(ending.backdrop.isLoaded, isTrue);
+    expect(ending.backdrop.confrontation.serpentGone, isTrue);
+    expect(ending.backdrop.flight.fullyClothed, isTrue);
+    expect(ending.backdrop.flight.exile.entranceSealed, isTrue);
+    expect(ending.backdrop.flight.exile.angelArrived, isTrue);
+    expect(ending.backdrop.flight.isSad, isTrue);
     game.update(30);
     expect(ending.backdrop.isMounted, isTrue);
     await disposeGame(tester);
     expect(soundtrack.disposals, 1);
     expect(serpentTrack.disposals, 1);
     expect(awakeningTrack.disposals, 1);
+    expect(judgmentTrack.disposals, 1);
+    expect(chaseTrack.disposals, 1);
   });
 
   testWidgets('Eden keeps camera progress and fits dialogue after resizing', (
