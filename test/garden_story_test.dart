@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itlective/creation_backdrop.dart';
 import 'package:itlective/garden_story.dart';
+import 'package:itlective/garden_flight.dart';
 import 'package:itlective/genesis_audio.dart';
 import 'package:itlective/sword_sound.dart';
 
@@ -46,6 +47,17 @@ Future<void> capturePreview(
 }
 
 void main() {
+  test('Cave crossing starts on scene entry without waiting for dialogue', () {
+    final flight = GardenFlight();
+    flight.showScene(GardenFlight.exileScene);
+    expect(flight.exile.started, isTrue);
+    expect(flight.isRunning, isTrue);
+    flight.update(.5);
+    expect(flight.exile.crossing, greaterThan(0));
+    expect(flight.travelTime, .5);
+    flight.showScene(GardenFlight.exileScene);
+    expect(flight.exile.elapsed, .5);
+  });
   testWidgets('Screen taps continue from Genesis 3:1 through 3:21', (
     tester,
   ) async {
@@ -113,6 +125,7 @@ void main() {
       );
       await tester.pump();
     }
+    game.update(GardenStory.endingFadeDuration);
     expect(finishes, 1);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 200));
@@ -178,6 +191,7 @@ void main() {
       var awakeningCues = 0;
       var judgmentCues = 0;
       var chaseCues = 0;
+      final panelBoundsByViewport = <Size, Rect>{};
       final cue = _CueSound();
       final footsteps = _CueSound();
       final thunder = _CueSound();
@@ -592,6 +606,7 @@ void main() {
           expect(chaseCues, 1);
         }
         for (final size in [
+          if (line == 10) const Size(1917, 947),
           const Size(960, 540),
           const Size(320, 568),
           const Size(568, 320),
@@ -603,6 +618,33 @@ void main() {
             lessThanOrEqualTo(size.height - 40),
           );
           expect(story.backdrop.currentScene, line);
+          expect(story.backdrop.size.toSize(), size);
+          final panelBounds =
+              story.dialoguePanel.position.toOffset() &
+              story.dialoguePanel.size.toSize();
+          expect(
+            panelBounds,
+            panelBoundsByViewport.putIfAbsent(size, () => panelBounds),
+          );
+          final text = TextPainter(
+            text: TextSpan(
+              text: story.dialogue.text,
+              style: (story.dialogue.textRenderer as TextPaint).style,
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout(maxWidth: story.dialogue.width);
+          expect(text.height, lessThanOrEqualTo(story.dialogue.height + 1));
+          text.dispose();
+          expect(
+            story.dialoguePanel.y + story.dialoguePanel.height,
+            closeTo(size.height - 12, .01),
+          );
+          expect(story.backdrop.actionHeight, lessThan(story.dialoguePanel.y));
+          expect(story.dialogue.y, greaterThan(story.dialoguePanel.y));
+          expect(
+            story.dialogue.y + story.dialogue.height,
+            lessThan(story.dialoguePanel.y + story.dialoguePanel.height),
+          );
           expect(tester.takeException(), isNull);
           await capturePreview(
             tester,
@@ -619,8 +661,14 @@ void main() {
           expect(story.textIndex, 14);
         } else {
           if (line == 34) {
-            game.update(1.5);
-            expect(finishes, 1); // Clothing leads into the fade automatically.
+            expect(story.endingFadeOpacity, greaterThan(0));
+            expect(story.dialogue.isMounted, isTrue);
+            expect(finishes, 0);
+            game.update(1.4);
+            expect(story.endingFadeOpacity, closeTo(.5, .02));
+            await capturePreview(tester, game, key, 'genesis-dialogue-fade');
+            game.update(GardenStory.endingFadeDuration);
+            expect(finishes, 1);
           }
           story.advance();
         }

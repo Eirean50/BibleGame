@@ -5,8 +5,9 @@ import 'package:flutter/painting.dart';
 
 import 'eden_cliff.dart';
 import 'keyed_art.dart';
+import 'dialogue_safe_area.dart';
 
-class CoupleGardenBackdrop extends PositionComponent {
+class CoupleGardenBackdrop extends PositionComponent with DialogueSafeArea {
   CoupleGardenBackdrop({bool alreadyTogether = false})
     : _elapsed = alreadyTogether ? animationDuration : 0;
   static const animationDuration = 6.6;
@@ -70,16 +71,18 @@ class CoupleGardenBackdrop extends PositionComponent {
       _garden!.srcSize.toSize(),
       viewport,
     );
-    canvas.drawImageRect(
-      _garden!.image,
-      Alignment.center.inscribe(fitted.source, _garden!.src),
-      Offset.zero & viewport,
-      Paint()..filterQuality = FilterQuality.none,
-    );
-    final height = math.min(size.y * 0.5, size.x * 0.62);
+    renderScenery(canvas, (canvas) {
+      canvas.drawImageRect(
+        _garden!.image,
+        Alignment.center.inscribe(fitted.source, _garden!.src),
+        Offset.zero & viewport,
+        Paint()..filterQuality = FilterQuality.none,
+      );
+    });
+    final height = math.min(actionHeight * 0.5, size.x * 0.62);
     final rect = Rect.fromLTWH(
       size.x * 0.5 - height * 0.65,
-      size.y * 0.86 - height,
+      actionHeight * 0.86 - height,
       height * 1.3,
       height,
     );

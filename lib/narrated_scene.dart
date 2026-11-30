@@ -4,6 +4,9 @@ import 'package:flame/components.dart';
 import 'package:flame/events.dart';
 import 'package:flutter/material.dart';
 
+import 'story_dialogue_panel.dart';
+import 'dialogue_safe_area.dart';
+
 /// Full-screen input surface; children render the scene and the RPG dialogue.
 abstract class NarratedScene extends PositionComponent with TapCallbacks {
   NarratedScene({
@@ -12,12 +15,10 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
     this.onTextIndexChanged,
     required this.heading,
     required this.endHint,
-    this.fixedPanelHeight = false,
   }) : assert(script.isNotEmpty);
   final List<String> script;
   final String heading;
   final String endHint;
-  final bool fixedPanelHeight;
   bool get canFinish => true;
   bool get canAdvance => true;
   bool get isNarrationVisible => true;
@@ -26,26 +27,17 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
   final VoidCallback onFinished;
   final ValueChanged<int>? onTextIndexChanged;
   static const secondsPerCharacter = 0.035;
-  static const _gold = Color(0xFFE8C681);
+  static const _ink = Color(0xFF6B4025);
   PositionComponent get backdrop;
-  final dialoguePanel = RectangleComponent(
-    paint: Paint()..color = const Color(0xDD101426),
-    priority: 10,
-  );
-  final _border = RectangleComponent(
-    paint: Paint()
-      ..color = _gold
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2,
-    priority: 11,
-  );
+  final dialoguePanel = StoryDialoguePanel();
   late final _label = TextComponent(
     text: heading,
     textRenderer: TextPaint(
       style: const TextStyle(
-        fontFamily: 'monospace',
-        fontSize: 11,
-        color: _gold,
+        fontFamily: 'PixelifySans',
+        fontSize: 13,
+        fontWeight: FontWeight.bold,
+        color: _ink,
       ),
     ),
     priority: 12,
@@ -54,9 +46,10 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
     text: 'TAP TO REVEAL',
     textRenderer: TextPaint(
       style: const TextStyle(
-        fontFamily: 'monospace',
-        fontSize: 10,
-        color: _gold,
+        fontFamily: 'PixelifySans',
+        fontSize: 12,
+        fontWeight: FontWeight.bold,
+        color: _ink,
       ),
     ),
     priority: 12,
@@ -84,7 +77,7 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
       onComplete: refreshHint,
       priority: 12,
     );
-    await addAll([backdrop, dialoguePanel, _border, _label, dialogue, _hint]);
+    await addAll([backdrop, dialoguePanel, _label, dialogue, _hint]);
     _ready = true;
     _layout();
     onTextChanged();
@@ -92,10 +85,10 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
 
   TextPaint _textPaint(double fontSize) => TextPaint(
     style: TextStyle(
-      fontFamily: 'monospace',
+      fontFamily: 'PixelifySans',
       fontSize: fontSize,
-      height: 1.35,
-      color: const Color(0xFFFFF1D2),
+      height: 1.12,
+      color: const Color(0xFF302015),
     ),
   );
 
@@ -130,11 +123,25 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
 
   void _layout() {
     if (!_ready || size.x <= 0 || size.y <= 0) return;
-    final panelWidth = math.min(size.x - 24, 960.0);
-    final textWidth = math.max(1.0, panelWidth - 32);
-    // Measure the whole line, so typing never moves or expands the panel.
-    // Reduce the font only when a short landscape window requires it.
-    var fontSize = size.x < 500 ? 15.0 : 18.0;
+    final panelWidth = math.min(size.x - 24, 1160.0);
+    final padding = size.x < 500 ? 20.0 : 26.0;
+    final textWidth = math.max(1.0, panelWidth - padding * 2);
+    // Only the viewport controls the window geometry. Every verse, including
+    // short lines, reserves the same space for the foreground action.
+    final panelHeight = math.min(
+      size.y - 24,
+      size.x < 500
+          ? (size.y * .44).clamp(180.0, 280.0)
+          : (size.y * .28).clamp(144.0, 220.0),
+    );
+    final textHeight = math.max(1.0, panelHeight - 64);
+    var fontSize = size.x < 500
+        ? 20.0
+        : size.x < 700
+        ? 20.0
+        : size.x < 1400
+        ? 24.0
+        : 28.0;
     double measureLine(String line) {
       final painter = _textPaint(fontSize).toTextPainter(line);
       painter.layout(maxWidth: textWidth);
@@ -146,34 +153,26 @@ abstract class NarratedScene extends PositionComponent with TapCallbacks {
       return height.ceilToDouble();
     }
 
-    double measureHeight() => fixedPanelHeight
-        ? script.map(measureLine).reduce(math.max)
-        : measureLine(script[_textIndex]);
-    var textHeight = measureHeight();
-    while (textHeight + 72 > size.y - 32 && fontSize > 10) {
+    while (measureLine(script[_textIndex]) > textHeight && fontSize > 8) {
       fontSize -= 1;
-      textHeight = measureHeight();
     }
     // Fixed bounds avoid async TextBox rasterization restoring an older size.
     dialogue.size.setValues(textWidth, textHeight);
     dialogue.textRenderer = _textPaint(fontSize);
     dialogue.boxConfig = dialogue.boxConfig.copyWith(maxWidth: textWidth);
-    final panelHeight = math.max(128.0, textHeight + 72);
     final left = (size.x - panelWidth) / 2;
     final top = size.y - panelHeight - 12;
     dialoguePanel
       ..position.setValues(left, top)
       ..size.setValues(panelWidth, panelHeight);
-    _border
-      ..position.setValues(left + 4, top + 4)
-      ..size.setValues(panelWidth - 8, panelHeight - 8);
-    _label.position.setValues(left + 16, top + 13);
-    dialogue.position.setValues(left + 16, top + 34);
-    _hint.position.setValues(left + 16, size.y - 38);
-    backdrop.size.setValues(
-      size.x,
-      isNarrationVisible ? math.max(1.0, top + 16) : size.y,
-    );
+    _label.position.setValues(left + padding, top + 12);
+    dialogue.position.setValues(left + padding, top + 30);
+    _hint.position.setValues(left + padding, top + panelHeight - 25);
+    // The dialogue floats over the image; no separate black footer region.
+    backdrop.size.setFrom(size);
+    if (backdrop case final DialogueSafeArea stage) {
+      stage.dialogueInset = panelHeight + 24;
+    }
   }
 
   @override

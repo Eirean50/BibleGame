@@ -25,7 +25,7 @@ class AdamNamingBackdrop extends CreationBackdrop {
     // The scenery fills the viewport; keep Adam and the sheep proportional
     // even when the landscape is stretched for a portrait screen.
     if (size.x <= 0 || size.y <= 0) return;
-    adam.scale.x = (size.y / 180) / (size.x / 320);
+    adam.scale.x = (actionHeight / 180) / (size.x / 320);
     super.renderTree(canvas);
   }
 

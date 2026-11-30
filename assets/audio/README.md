@@ -87,5 +87,29 @@ semitones for a deeper battle cry. Only the voice is pitch-shifted; the sword
 swish keeps its original pitch. No microphone recording or
 downloaded voice sample is used. Playback works offline on supported platforms.
 
+`genesis_noah_music.wav`: original 32-second hopeful major-key cue with gentle
+sustained chords and rising bells. Rebuild with `dart tool/generate_noah_music.dart`.
+After the final scripture's continue prompt is selected, suspense fades out for
+three seconds, all music stays silent for five seconds, then this track fades in
+with Noah's verse. The music pauses on backgrounding and resumes the current phase.
+
+`assets/images/prepared/Choirs From Heaven (Sound Effect) (1).mp3`: user-supplied
+heavenly choir cue for kneeling Noah in Genesis 6:13. Loops at 55% volume
+as the spotlight begins, 2.5 seconds after entering the scene. Stops on app
+backgrounding or scene exit, and restarts the loop when returning to the scene.
+
+The village now plays all four user-supplied MP3 files from `assets/images/prepared/`:
+`medieval war Sound Effect.mp3` (40%),
+`Burning Fire with sound effects free to use no copyright.mp3` (32%),
+`Long Scream- Sound Effect.mp3` (22%), and
+`Angry Man Scream - Sound Effect ProSounds.mp3` (20%). Each loops independently
+under Genesis 6:11-12, with a shared two-second fade-in while the hopeful music
+fades out. All four stop on backgrounding or scene exit and resume on return.
+
+`genesis_village.wav`: unused original 20-second stylized ambience combining layered
+synthesized vowel screams, fire roar/crackle, metallic clashes and blunt impacts.
+Generated offline with `dart tool/generate_village_audio.dart`; no external voice
+recordings. Retained as a source asset; replaced in the scene by the supplied MP3s.
+
 To rebuild on Windows, run `tool/generate_attack_voice.ps1` from the project root,
 then `dart tool/mix_attack_sound.dart`. The intermediate voice file is in `build/`.

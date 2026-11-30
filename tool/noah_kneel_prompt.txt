@@ -1,0 +1,5 @@
+Asset: assets/images/prepared/noahkneel-clean.png
+Method: built-in image_gen, transparent_background=true
+Source: assets/images/prepared/noahkneel.png
+
+Extract the six Noah figures in the BOTTOM ROW of this source into a 3-column, 2-row sprite sheet. REAL transparent background. OPAQUE NOAH FIGURES only. Remove the entire checkerboard. Absolutely NO glow, vignette, fog, painted background or shadows outside the characters. Preserve the original kneeling figures and their blue-gray clothing opaque. First two poses bowed, next two gradually lifting head, final two looking up. Match the same character, proportions, pixel art, staff, brown sash and gray beard. Equal square cells, entire figure fits within each cell with padding, consistent feet baseline. This must contain six fully visible opaque character sprites on zero-alpha background, ready to composite in a game.

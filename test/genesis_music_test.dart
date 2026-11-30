@@ -23,6 +23,83 @@ class _Sound extends SwordSound {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('Village fades hope to silence and resume does not restart it', () {
+    final hope = _Sound();
+    final music = GenesisMusic(
+      sound: _Sound(),
+      serpentSound: _Sound(),
+      awakeningSound: _Sound(),
+      judgmentSound: _Sound(),
+      chaseSound: _Sound(),
+      hopefulSound: hope,
+    );
+    music.beginNoahTransition();
+    music.update(15);
+    expect(hope.gain, 1);
+    music.fadeOut();
+    music.update(1);
+    expect(hope.gain, .5);
+    music.fadeOut();
+    music.pause();
+    music.update(100);
+    expect(hope.gain, .5);
+    music.resume();
+    music.update(1);
+    expect(hope.gain, 0);
+    final plays = hope.plays;
+    music.pause();
+    music.resume();
+    music.update(100);
+    expect(hope.plays, plays);
+    music.dispose();
+  });
+
+  test('Noah transition fades suspense, stays silent five seconds, then brings hope', () {
+    final chase = _Sound();
+    final hope = _Sound();
+    final music = GenesisMusic(
+      sound: _Sound(),
+      serpentSound: _Sound(),
+      awakeningSound: _Sound(),
+      judgmentSound: _Sound(),
+      chaseSound: chase,
+      hopefulSound: hope,
+    );
+    music.useChaseTheme();
+    music.update(2);
+    expect(chase.gain, 1);
+    music.beginNoahTransition();
+    music.update(1.5);
+    expect(chase.gain, closeTo(.5, .001));
+    music.beginNoahTransition(); // Repeated clicks cannot restart the fade.
+    music.update(1.5);
+    expect(chase.gain, 0);
+    expect(chase.stops, 1);
+    expect(hope.plays, 0);
+    final chasePlays = chase.plays;
+    music.pause();
+    music.update(100);
+    music.resume();
+    expect(chase.plays, chasePlays);
+    music.update(4.99);
+    expect(hope.plays, 0);
+    music.update(.02);
+    expect(hope.plays, 1);
+    expect(hope.gain, greaterThan(0));
+    expect(hope.gain, lessThan(.02));
+    music.update(2);
+    expect(hope.gain, 1);
+    music.pause();
+    music.resume();
+    expect(chase.plays, chasePlays);
+    expect(hope.plays, 2);
+    music.useChaseTheme();
+    music.update(100);
+    expect(chase.plays, chasePlays);
+    music.dispose();
+    expect(hope.disposals, 1);
+  });
+
   test(
     'Chase suspense fades from judgment and resumes without earlier tracks',
     () {
@@ -207,6 +284,8 @@ void main() {
     GenesisMusic.awakeningAsset: 23.7,
     GenesisMusic.judgmentAsset: 16.0,
     GenesisMusic.chaseAsset: 24.0,
+    GenesisMusic.hopefulAsset: 32.0,
+    'audio/genesis_village.wav': 20.0,
   }.entries) {
     test('${track.key} is audible without clipping or a seam click', () async {
       final data = await rootBundle.load('assets/${track.key}');

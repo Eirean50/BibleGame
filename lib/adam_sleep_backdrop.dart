@@ -30,7 +30,7 @@ class AdamSleepBackdrop extends CreationBackdrop {
   @override
   void renderTree(Canvas canvas) {
     if (size.x <= 0 || size.y <= 0) return;
-    figures.scale.x = (size.y / 180) / (size.x / 320);
+    figures.scale.x = (actionHeight / 180) / (size.x / 320);
     super.renderTree(canvas);
   }
 }

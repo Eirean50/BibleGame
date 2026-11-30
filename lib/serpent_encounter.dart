@@ -9,9 +9,10 @@ import 'keyed_art.dart';
 import 'forbidden_fruit_actors.dart';
 import 'garden_confrontation.dart';
 import 'garden_flight.dart';
+import 'dialogue_safe_area.dart';
 
 /// A timed field walk, five-second tree insert, and approach to the serpent.
-class SerpentEncounter extends PositionComponent {
+class SerpentEncounter extends PositionComponent with DialogueSafeArea {
   SerpentEncounter({bool alreadyArrived = false, bool storyComplete = false})
     : _elapsed = alreadyArrived ? arrivalTime : 0,
       fruitActors = ForbiddenFruitActors(
@@ -173,14 +174,16 @@ class SerpentEncounter extends PositionComponent {
   void updateTree(double dt) {
     _elapsed += math.max(0, dt);
     field.size.setFrom(size);
+    field.dialogueInset = dialogueInset;
     forbidden.size.setFrom(size);
     field.updateTree(dt);
-    fruitActors.size.setFrom(size);
+    fruitActors.size.setValues(size.x, actionHeight);
     fruitActors.updateTree(dt);
-    confrontation.size.setFrom(size);
+    confrontation.size.setValues(size.x, actionHeight);
     final wasFleeing = confrontation.flightStarted;
     confrontation.updateTree(dt);
     flight.size.setFrom(size);
+    flight.dialogueInset = dialogueInset;
     if (confrontation.flightStarted) {
       if (!flight.active) flight.showScene(25);
       final flightStep = wasFleeing
@@ -195,12 +198,14 @@ class SerpentEncounter extends PositionComponent {
   void renderTree(Canvas canvas) {
     if (size.x <= 0 || size.y <= 0 || _tree == null) return;
     field.size.setFrom(size);
+    field.dialogueInset = dialogueInset;
     forbidden.size.setFrom(size);
     final viewport = Offset.zero & size.toSize();
     canvas.save();
     canvas.clipRect(viewport);
     if (confrontation.flightStarted) {
       flight.size.setFrom(size);
+      flight.dialogueInset = dialogueInset;
       flight.renderLandscape(canvas, field);
       flight.render(canvas);
       confrontation.renderBlast(canvas);
@@ -208,8 +213,8 @@ class SerpentEncounter extends PositionComponent {
       return;
     }
     field.renderTree(canvas);
-    final ground = size.y * 0.91;
-    final treeHeight = math.min(size.y * 0.85, size.x * 0.52);
+    final ground = actionHeight * 0.91;
+    final treeHeight = math.min(actionHeight * 0.85, size.x * 0.52);
     final treeWidth = treeHeight * 1530 / 1496;
     final treeRect = Rect.fromLTWH(
       size.x * 0.73 - treeWidth / 2,
@@ -218,7 +223,7 @@ class SerpentEncounter extends PositionComponent {
       treeHeight,
     );
     if (confrontation.active) {
-      confrontation.size.setFrom(size);
+      confrontation.size.setValues(size.x, actionHeight);
       confrontation.renderBehindTree(canvas);
     }
     if (treeVisible) {
@@ -267,7 +272,7 @@ class SerpentEncounter extends PositionComponent {
         canvas.restore();
       }
     }
-    final eveHeight = math.min(size.y * 0.34, size.x * 0.27);
+    final eveHeight = math.min(actionHeight * 0.34, size.x * 0.27);
     final crop = _eveCrops[eveFrame];
     if (confrontation.active) {
       canvas.drawRect(viewport, Paint()..color = const Color(0x2B101225));
@@ -279,7 +284,7 @@ class SerpentEncounter extends PositionComponent {
         _renderSummonedSerpent(canvas, treeRect);
       }
     } else if (fruitActors.hasFruit) {
-      fruitActors.size.setFrom(size);
+      fruitActors.size.setValues(size.x, actionHeight);
       fruitActors.render(canvas);
     } else {
       _eveFrames[eveFrame].render(

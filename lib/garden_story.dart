@@ -11,6 +11,7 @@ import 'forbidden_tree_backdrop.dart';
 import 'genesis_audio.dart';
 import 'narrated_scene.dart';
 import 'serpent_encounter.dart';
+import 'dialogue_safe_area.dart';
 
 const gardenStoryScript = [
   'Out of the ground the LORD God made to grow every tree that is pleasant to the sight and good for food, the tree of life also in the midst of the garden,',
@@ -67,7 +68,6 @@ class GardenStory extends NarratedScene {
          script: storyScript,
          heading: 'GENESIS / THE GARDEN OF EDEN',
          endHint: 'TAP TO CONTINUE >',
-         fixedPanelHeight: true,
        );
 
   final GenesisAudio audio;
@@ -81,7 +81,12 @@ class GardenStory extends NarratedScene {
   bool _fruitChimePlayed = false;
   bool _footstepsPlayed = false;
   bool _explosionPlayed = false;
-  double _clothedHold = 0;
+  static const endingFadeDuration = 4.0;
+  double get endingFadeOpacity =>
+      (backdrop.encounter.flight.timeSinceClothed / endingFadeDuration).clamp(
+        0.0,
+        1.0,
+      );
   final int gardenStartIndex;
   @override
   final GardenStoryBackdrop backdrop;
@@ -109,7 +114,8 @@ class GardenStory extends NarratedScene {
   bool get canAdvance => backdrop.canLeaveScene;
 
   @override
-  bool get canFinish => canAdvance;
+  bool get canFinish =>
+      canAdvance && (backdrop.currentScene != 34 || endingFadeOpacity >= 1);
 
   @override
   bool get isNarrationVisible =>
@@ -137,16 +143,9 @@ class GardenStory extends NarratedScene {
 
   @override
   void updateTree(double dt) {
-    final holdClothed =
-        backdrop.currentScene == 34 &&
-        !isTyping &&
-        backdrop.encounter.flight.fullyClothed;
     final couldAdvance = canAdvance;
     final wasVisible = isNarrationVisible;
     super.updateTree(dt);
-    if (backdrop.currentScene == 33 && !isTyping) {
-      backdrop.encounter.flight.exile.begin();
-    }
     if (!_fruitChimePlayed && backdrop.fruitShineStarted) {
       _fruitChimePlayed = true;
       audio.revealMoment();
@@ -211,15 +210,25 @@ class GardenStory extends NarratedScene {
       audio.revealMoment();
     }
     if (!couldAdvance && canAdvance) refreshHint();
-    if (holdClothed) {
-      _clothedHold += math.max(0, dt);
-      if (_clothedHold >= 1.5) finishCutscene();
+    if (endingFadeOpacity >= 1) finishCutscene();
+  }
+
+  @override
+  void renderTree(Canvas canvas) {
+    super.renderTree(canvas);
+    // Fade the same mounted scene, including its dialogue, as soon as the
+    // garments are fully visible. Switch routes only after everything is black.
+    if (endingFadeOpacity > 0) {
+      canvas.drawRect(
+        Offset.zero & size.toSize(),
+        Paint()..color = Color.fromRGBO(0, 0, 0, endingFadeOpacity),
+      );
     }
   }
 }
 
 /// Fade the full scenery while keeping narration crisp and tappable.
-class GardenStoryBackdrop extends PositionComponent {
+class GardenStoryBackdrop extends PositionComponent with DialogueSafeArea {
   GardenStoryBackdrop({bool revealGarden = false})
     : garden = GardenBackdrop(alreadyRevealed: !revealGarden);
 
@@ -317,6 +326,7 @@ class GardenStoryBackdrop extends PositionComponent {
 
   @override
   void update(double dt) {
+    _updateDialogueInsets();
     garden.size.setFrom(size);
     naming.size.setFrom(size);
     sleeping.size.setFrom(size);
@@ -342,6 +352,7 @@ class GardenStoryBackdrop extends PositionComponent {
   @override
   void renderTree(Canvas canvas) {
     if (size.x <= 0 || size.y <= 0) return;
+    _updateDialogueInsets();
     garden.size.setFrom(size);
     naming.size.setFrom(size);
     sleeping.size.setFrom(size);
@@ -381,5 +392,18 @@ class GardenStoryBackdrop extends PositionComponent {
     }
     canvas.restore();
     canvas.restore();
+  }
+
+  void _updateDialogueInsets() {
+    for (final stage in <DialogueSafeArea>[
+      garden,
+      naming,
+      sleeping,
+      couple,
+      commandGarden,
+      encounter,
+    ]) {
+      stage.dialogueInset = dialogueInset;
+    }
   }
 }

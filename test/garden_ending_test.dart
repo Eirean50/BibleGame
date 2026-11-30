@@ -6,10 +6,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itlective/eden_cutscene.dart';
 import 'package:itlective/genesis_judgment_card.dart';
+import 'package:itlective/noah_arrival.dart';
+import 'package:itlective/noah_transition_timing.dart';
 
 import 'garden_story_test.dart' show capturePreview;
 
 void main() {
+  test('Continue prompt uses tap on mobile and click on web', () {
+    expect(
+      GardenEnding.promptFor(isWeb: false, platform: TargetPlatform.android),
+      'Tap anywhere to continue',
+    );
+    expect(
+      GardenEnding.promptFor(isWeb: false, platform: TargetPlatform.iOS),
+      'Tap anywhere to continue',
+    );
+    expect(
+      GardenEnding.promptFor(isWeb: true, platform: TargetPlatform.windows),
+      'Click anywhere to continue',
+    );
+  });
   testWidgets(
     'The clothed couple fades to black before the scripture appears',
     (tester) async {
@@ -26,7 +42,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(960, 540);
       addTearDown(tester.view.reset);
-      final ending = GardenEnding();
+      var transitions = 0;
+      var villageTransitions = 0;
+      final ending = GardenEnding(
+        onNoahTransition: () => transitions++,
+        onVillageTransition: () => villageTransitions++,
+      );
       final game = FlameGame(children: [ending]);
       final key = GlobalKey();
       await tester.pumpWidget(
@@ -48,6 +69,8 @@ void main() {
       expect(ending.backdrop.flight.fullyClothed, isTrue);
       expect(ending.blackOpacity, 0);
       expect(ending.scriptureVisible, isFalse);
+      await tester.tapAt(const Offset(100, 100));
+      expect(transitions, 0);
       await capturePreview(tester, game, key, 'genesis-wasteland-ending');
       game.update(GardenEnding.holdDuration + GardenEnding.fadeDuration / 2);
       expect(ending.blackOpacity, closeTo(.5, .01));
@@ -76,6 +99,9 @@ void main() {
         if (section < 3) game.update(GenesisJudgmentCard.sectionPause);
       }
       expect(ending.textOpacity, 1);
+      expect(ending.canContinue, isFalse);
+      ending.advance();
+      expect(transitions, 0);
       game.update(-1);
       expect(ending.textOpacity, 1);
       expect(genesisJudgmentText, contains('it grieved him to his heart.'));
@@ -103,8 +129,55 @@ void main() {
           'genesis-6-5-7-${size.width.toInt()}',
         );
       }
-      game.update(30);
+      game.update(9.8);
+      expect(ending.canContinue, isFalse);
+      await tester.tapAt(const Offset(100, 100));
+      expect(transitions, 0);
+      game.update(.2);
+      expect(ending.canContinue, isTrue);
+      await capturePreview(tester, game, key, 'genesis-continue-ready');
+      await tester.tapAt(const Offset(100, 100));
+      expect(transitions, 1);
+      expect(ending.noah.active, isTrue);
+      expect(ending.canContinue, isFalse);
+      await tester.tapAt(const Offset(100, 100));
+      expect(transitions, 1);
+      game.update(NoahTransitionTiming.suspenseFade);
+      expect(ending.noah.verseOpacity, 0);
+      expect(ending.noah.houseOpacity, 0);
+      await capturePreview(tester, game, key, 'genesis-silent-black');
+      game.update(4.8);
+      expect(ending.noah.verseOpacity, 0);
+      game.update(.2 + 2);
+      expect(ending.noah.verseOpacity, 1);
+      expect(ending.noah.houseOpacity, 0);
+      expect(noahFavorText, 'But Noah found favor in the sight of the LORD.');
+      await capturePreview(tester, game, key, 'genesis-noah-favor');
+      game.update(3);
+      expect(ending.noah.houseOpacity, closeTo(.5, .01));
+      await capturePreview(tester, game, key, 'genesis-noah-house-fade');
+      game.update(2);
+      expect(ending.noah.houseOpacity, 1);
+      for (final size in [const Size(960, 540), const Size(320, 568)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        expect(ending.noah.houseOpacity, 1);
+        await capturePreview(
+          tester,
+          game,
+          key,
+          'genesis-noah-house-${size.width.toInt()}',
+        );
+      }
       expect(ending.textOpacity, 1);
+      expect(ending.canEnterVillage, isFalse);
+      ending.advance();
+      expect(villageTransitions, 0);
+      game.update(3);
+      expect(ending.canEnterVillage, isTrue);
+      ending.advance();
+      ending.advance();
+      expect(villageTransitions, 1);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull);

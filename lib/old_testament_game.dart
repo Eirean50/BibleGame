@@ -9,6 +9,8 @@ import 'eden_cutscene.dart';
 import 'war_cutscene.dart';
 import 'genesis_audio.dart';
 import 'genesis_music.dart';
+import 'village_scene.dart';
+import 'noah_calling.dart';
 
 class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   // The normal opening uses only the fullscreen movie.
@@ -110,8 +112,22 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
         ),
         'ending': Route(() {
           genesisMusic.start();
-          return GardenEnding();
+          return GardenEnding(
+            alreadyFaded: true,
+            onNoahTransition: genesisMusic.beginNoahTransition,
+            onVillageTransition: () {
+              genesisMusic.fadeOut();
+              router.pushReplacementNamed('village');
+            },
+          );
         }, maintainState: false),
+        'village': Route(
+          () => VillageScene(
+            onReturnToNoah: () => router.pushReplacementNamed('noahCalling'),
+          ),
+          maintainState: false,
+        ),
+        'noahCalling': Route(() => NoahCalling(), maintainState: false),
       },
     );
     await add(router);
@@ -126,6 +142,12 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   @override
   void onRemove() {
     genesisMusic.dispose();
+    for (final scene in descendants().whereType<NoahCalling>()) {
+      scene.disposeScene();
+    }
+    for (final scene in descendants().whereType<VillageScene>()) {
+      scene.disposeScene();
+    }
     // GameWidget detaches the game without removing each child component.
     for (final level in descendants().whereType<Level1>()) {
       level.disposeAudio();
@@ -140,6 +162,12 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   void lifecycleStateChange(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       genesisMusic.pause();
+      for (final scene in descendants().whereType<NoahCalling>()) {
+        scene.pauseAudio();
+      }
+      for (final scene in descendants().whereType<VillageScene>()) {
+        scene.pauseAudio();
+      }
       for (final level in descendants().whereType<Level1>()) {
         level.stopMovement();
       }
@@ -148,6 +176,12 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       }
     } else {
       genesisMusic.resume();
+      for (final scene in descendants().whereType<NoahCalling>()) {
+        scene.resumeAudio();
+      }
+      for (final scene in descendants().whereType<VillageScene>()) {
+        scene.resumeAudio();
+      }
       for (final level in descendants().whereType<Level1>()) {
         level.resumeBattleAudio();
       }

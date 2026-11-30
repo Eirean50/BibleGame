@@ -10,6 +10,7 @@ import 'flying_bird.dart';
 import 'keyed_art.dart';
 import 'land_animal.dart';
 import 'human_character.dart';
+import 'dialogue_safe_area.dart';
 
 enum CreationStage {
   light,
@@ -25,7 +26,7 @@ enum CreationStage {
 }
 
 /// Pixel scenery with sky/sea artwork and independent OpacityEffect targets.
-class CreationBackdrop extends PositionComponent {
+class CreationBackdrop extends PositionComponent with DialogueSafeArea {
   CreationBackdrop({
     bool humansAlreadyFormed = false,
     Iterable<CreationStage> stages = CreationStage.values,
@@ -47,10 +48,25 @@ class CreationBackdrop extends PositionComponent {
 
   @override
   void renderTree(Canvas canvas) {
-    canvas.save();
-    canvas.scale(size.x / 320, size.y / 180);
-    super.renderTree(canvas);
-    canvas.restore();
+    bool isForeground(Component child) =>
+        child is! CreationLayer ||
+        child.stage == CreationStage.people ||
+        child.stage == CreationStage.animals;
+    renderScenery(canvas, (canvas) {
+      canvas.save();
+      canvas.scale(size.x / 320, size.y / 180);
+      for (final child in children) {
+        if (!isForeground(child)) child.renderTree(canvas);
+      }
+      canvas.restore();
+    });
+    for (final child in children) {
+      if (!isForeground(child)) continue;
+      canvas.save();
+      canvas.scale(size.x / 320, actionHeight / 180);
+      child.renderTree(canvas);
+      canvas.restore();
+    }
   }
 }
 

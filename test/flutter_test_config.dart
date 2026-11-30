@@ -5,11 +5,16 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:itlective/village_scene.dart';
+import 'package:itlective/noah_calling.dart';
 
 // Story/gameplay now starts ambient audio on entry. Widget tests have no native
 // audio host, so emulate preparation and seeking while using the real assets.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final font = FontLoader('PixelifySans')
+    ..addFont(rootBundle.load('assets/fonts/PixelifySans.ttf'));
+  await font.load();
   setUp(() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -66,6 +71,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       'genesis_awakening_music.wav',
       'genesis_judgment_music.wav',
       'genesis_chase_music.wav',
+      'genesis_noah_music.wav',
+      'genesis_village.wav',
       'genesis_thunder.wav',
       'genesis_explosion.wav',
       'genesis_rain.wav',
@@ -73,6 +80,14 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       AudioCache.instance.loadedFiles['audio/$name'] = kIsWeb
           ? Uri.parse('assets/assets/audio/$name')
           : File('assets/audio/$name').absolute.uri;
+    }
+    for (final asset in [
+      ...VillageScene.audioLayers.keys,
+      NoahCalling.choirAsset,
+    ]) {
+      AudioCache.instance.loadedFiles[asset] = kIsWeb
+          ? Uri.parse('assets/assets/$asset')
+          : File('assets/$asset').absolute.uri;
     }
     addTearDown(() {
       AudioCache.instance = previous;

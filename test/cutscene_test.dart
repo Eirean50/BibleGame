@@ -9,6 +9,8 @@ import 'package:itlective/old_testament_game.dart';
 import 'package:itlective/genesis_music.dart';
 import 'package:itlective/garden_story.dart';
 import 'package:itlective/sword_sound.dart';
+import 'package:itlective/village_scene.dart';
+import 'package:itlective/noah_calling.dart';
 
 import 'story_test_helpers.dart';
 
@@ -51,6 +53,7 @@ void main() {
     final awakeningTrack = _MusicSound();
     final judgmentTrack = _MusicSound();
     final chaseTrack = _MusicSound();
+    final hopefulTrack = _MusicSound();
     final game = await mountGame(
       tester,
       music: GenesisMusic(
@@ -59,6 +62,7 @@ void main() {
         awakeningSound: awakeningTrack,
         judgmentSound: judgmentTrack,
         chaseSound: chaseTrack,
+        hopefulSound: hopefulTrack,
       ),
     );
     expect(soundtrack.plays, 1);
@@ -213,6 +217,10 @@ void main() {
     expect(game.router.stack, hasLength(1));
     expect(game.descendants().whereType<Level1>(), isEmpty);
     final ending = game.descendants().whereType<GardenEnding>().single;
+    expect(
+      ending.blackOpacity,
+      1,
+    ); // No second scene hold or fade after clothing.
     expect(ending.backdrop.isLoaded, isTrue);
     expect(ending.backdrop.confrontation.serpentGone, isTrue);
     expect(ending.backdrop.flight.fullyClothed, isTrue);
@@ -221,12 +229,72 @@ void main() {
     expect(ending.backdrop.flight.isSad, isTrue);
     game.update(30);
     expect(ending.backdrop.isMounted, isTrue);
+    expect(ending.canContinue, isTrue);
+    ending.advance();
+    game.update(3);
+    expect(hopefulTrack.plays, 0);
+    game.update(4.99);
+    expect(hopefulTrack.plays, 0);
+    game.update(.02);
+    expect(hopefulTrack.plays, 1);
+    expect(ending.noah.verseOpacity, greaterThan(0));
+    game.update(7);
+    expect(ending.noah.houseOpacity, 1);
+    game.update(3);
+    expect(ending.canEnterVillage, isTrue);
+    ending.advance();
+    ending.advance();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 300; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        game.update(.01);
+        await tester.pump();
+        if (game.descendants().whereType<VillageScene>().any(
+          (s) => s.isMounted,
+        )) {
+          break;
+        }
+      }
+    });
+    expect(game.router.currentRoute.name, 'village');
+    expect(game.router.stack, hasLength(1));
+    final village = game.descendants().whereType<VillageScene>().single;
+    expect(village.isMounted, isTrue);
+    expect(village.dialogue.text, villageScript.first);
+    if (village.isTyping) village.advance();
+    village.advance();
+    if (village.isTyping) village.advance();
+    village.advance();
+    game.update(VillageScene.exitDuration / 2);
+    expect(game.router.currentRoute.name, 'village');
+    game.update(VillageScene.exitDuration / 2);
+    await tester.runAsync(() async {
+      for (var i = 0; i < 300; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        game.update(.01);
+        await tester.pump();
+        if (game.descendants().whereType<NoahCalling>().any(
+          (s) => s.isMounted,
+        )) {
+          break;
+        }
+      }
+    });
+    expect(game.router.currentRoute.name, 'noahCalling');
+    expect(game.router.stack, hasLength(1));
+    expect(
+      game.descendants().whereType<NoahCalling>().single.isMounted,
+      isTrue,
+    );
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
     await disposeGame(tester);
     expect(soundtrack.disposals, 1);
     expect(serpentTrack.disposals, 1);
     expect(awakeningTrack.disposals, 1);
     expect(judgmentTrack.disposals, 1);
     expect(chaseTrack.disposals, 1);
+    expect(hopefulTrack.disposals, 1);
   });
 
   testWidgets('Eden keeps camera progress and fits dialogue after resizing', (
@@ -328,6 +396,7 @@ void main() {
     final game = await mountGame(tester);
     final scene = game.cutscene;
 
+    final panelBoundsByViewport = <Size, Rect>{};
     for (var index = 0; index < creationScript.length; index++) {
       for (final size in [
         const Size(320, 568),
@@ -339,6 +408,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(scene.dialogue.currentChar, charsBefore);
         expect(scene.dialoguePanel.y, greaterThanOrEqualTo(0));
+        expect(scene.backdrop.size.toSize(), size);
+        final panelBounds =
+            scene.dialoguePanel.position.toOffset() &
+            scene.dialoguePanel.size.toSize();
+        expect(
+          panelBounds,
+          panelBoundsByViewport.putIfAbsent(size, () => panelBounds),
+        );
+        expect(
+          scene.dialoguePanel.y + scene.dialoguePanel.height,
+          closeTo(size.height - 12, .01),
+        );
         expect(scene.dialogue.x, greaterThanOrEqualTo(0));
         expect(
           scene.dialogue.x + scene.dialogue.width,

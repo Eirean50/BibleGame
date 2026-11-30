@@ -7,9 +7,10 @@ import 'creation_backdrop.dart';
 import 'eden_exile.dart';
 import 'keyed_art.dart';
 import 'garden_storm.dart';
+import 'dialogue_safe_area.dart';
 
 /// A continuous rainy tracking shot, followed by clothing in Genesis 3:21.
-class GardenFlight extends PositionComponent {
+class GardenFlight extends PositionComponent with DialogueSafeArea {
   GardenFlight({bool completed = false})
     : exile = EdenExile(completed: completed),
       _scene = completed ? clothingScene : -1,
@@ -41,6 +42,8 @@ class GardenFlight extends PositionComponent {
   double get clothingProgress =>
       _scene == clothingScene ? ((_sceneTime - 0.8) / 1.6).clamp(0.0, 1.0) : 0;
   bool get fullyClothed => clothingProgress >= 1;
+  double get timeSinceClothed =>
+      _scene == clothingScene ? math.max(0.0, _sceneTime - 2.4) : 0.0;
   bool get canLeaveScene => _scene == exileScene
       ? exile.complete
       : _sceneTime >= (_scene == clothingScene ? clothingDuration : 1.5);
@@ -57,6 +60,8 @@ class GardenFlight extends PositionComponent {
     if (_scene == scene) return;
     _scene = scene;
     _sceneTime = 0;
+    // Leave the cave immediately, while Genesis 3:24 is still being narrated.
+    if (scene == exileScene) exile.begin();
   }
 
   Sprite _crop(Sprite sheet, Rect rect) => Sprite(
@@ -143,6 +148,10 @@ class GardenFlight extends PositionComponent {
   }
 
   void renderLandscape(Canvas canvas, CreationBackdrop field) {
+    renderScenery(canvas, (canvas) => _renderLandscape(canvas, field));
+  }
+
+  void _renderLandscape(Canvas canvas, CreationBackdrop field) {
     final viewport = Offset.zero & size.toSize();
     if (_scene >= exileScene && _wasteland != null) {
       _wasteland!.render(
@@ -255,9 +264,9 @@ class GardenFlight extends PositionComponent {
     if (!active || _sheets.isEmpty) return;
     final inPassage = _scene >= exileScene;
     final h = inPassage
-        ? math.min(size.y * .34, size.x * .25)
-        : math.min(size.y * .40, size.x * .32);
-    final ground = size.y * (inPassage ? .82 : .91);
+        ? math.min(actionHeight * .34, size.x * .25)
+        : math.min(actionHeight * .40, size.x * .32);
+    final ground = actionHeight * (inPassage ? .82 : .91);
     if (lionVisible) {
       final lion = _lions[lionFrame];
       final height = h * 0.75;
@@ -275,7 +284,7 @@ class GardenFlight extends PositionComponent {
     _renderPerson(canvas, size.x * adamX, ground, h * 1.08, false);
     _renderPerson(canvas, size.x * eveX, ground, h, true);
     if (inPassage) {
-      exile.size.setFrom(size);
+      exile.size.setValues(size.x, actionHeight);
       exile.renderCaveShade(canvas);
       exile.renderBarrierAndGuardian(canvas);
     }

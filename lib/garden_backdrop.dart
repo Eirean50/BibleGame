@@ -6,10 +6,11 @@ import 'package:flutter/painting.dart';
 import 'keyed_art.dart';
 import 'eden_cliff.dart';
 import 'human_character.dart';
+import 'dialogue_safe_area.dart';
 
 /// One camera transform moves the garden and foreground together. The group
 /// starts outside the close-up and enters view naturally as the camera retreats.
-class GardenBackdrop extends PositionComponent {
+class GardenBackdrop extends PositionComponent with DialogueSafeArea {
   GardenBackdrop({
     bool alreadyRevealed = false,
     bool? alreadyAnimated,
@@ -63,11 +64,13 @@ class GardenBackdrop extends PositionComponent {
   Offset get _cameraFocus =>
       Offset(size.x * (0.40 + 0.10 * _ease), size.y * (0.18 + 0.32 * _ease));
   Rect get _groupRect {
-    final height = math.min(size.y * 0.40, size.x * 0.29);
+    // Ease into the dialogue-safe staging as the opening camera pulls back.
+    final stagingHeight = size.y - dialogueInset * _ease;
+    final height = math.min(stagingHeight * 0.40, size.x * 0.29);
     final width = height * 580 / 430;
     return Rect.fromLTWH(
       size.x * 0.42 - width / 2,
-      size.y * 0.84 - height,
+      stagingHeight * 0.84 - height,
       width,
       height,
     );
@@ -83,10 +86,9 @@ class GardenBackdrop extends PositionComponent {
       rect.width * cameraZoom,
       rect.height * cameraZoom,
     );
-    // Dialogue overlaps the last 16 pixels of the scenery. Wait until the
-    // figures enter the unobscured area, not merely the off-screen world.
+    // Start their animation only after they enter the area above the dialogue.
     return visibleRect.overlaps(
-      Rect.fromLTWH(0, 0, size.x, math.max(0, size.y - 16)),
+      Rect.fromLTWH(0, 0, size.x, math.max(0, actionHeight - 8)),
     );
   }
 
@@ -150,12 +152,14 @@ class GardenBackdrop extends PositionComponent {
     canvas.translate(-_cameraFocus.dx, -_cameraFocus.dy);
     final fitted = applyBoxFit(BoxFit.cover, garden.srcSize.toSize(), viewport);
     final source = Alignment.center.inscribe(fitted.source, garden.src);
-    canvas.drawImageRect(
-      garden.image,
-      source,
-      Offset.zero & viewport,
-      Paint()..filterQuality = FilterQuality.none,
-    );
+    renderScenery(canvas, (canvas) {
+      canvas.drawImageRect(
+        garden.image,
+        source,
+        Offset.zero & viewport,
+        Paint()..filterQuality = FilterQuality.none,
+      );
+    });
 
     final rect = _groupRect;
     final height = rect.height;

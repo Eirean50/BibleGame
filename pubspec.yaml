@@ -62,7 +62,13 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  fonts:
+    - family: PixelifySans
+      fonts:
+        - asset: assets/fonts/PixelifySans.ttf
+
   assets:
+    - assets/fonts/PixelifySans-OFL.txt
     - assets/audio/
     - assets/images/
     - assets/images/prepared/

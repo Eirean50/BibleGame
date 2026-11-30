@@ -1,0 +1,5 @@
+Asset: assets/images/prepared/noahstatic-clean.png
+Method: built-in image_gen, transparent_background=true
+Edit target: assets/images/prepared/noahstatic.png
+
+Use case: background-extraction. Edit target: the supplied Noah sprite sheet. Produce ONLY the FIRST standing Noah pose at the top left as a single game sprite on an actually transparent background. Preserve the character's exact appearance, proportions, pose and pixel-art styling: elderly brown-skinned man facing slightly right, gray-white swept hair and beard, muted blue-gray short-sleeved ankle-length tunic, brown diagonal sash, belt and side bag, sandals, wooden staff held on the right. Full body and entire staff visible, closely framed with minimal transparent padding. Remove all baked gray checkerboard, including spaces between staff and body, arm and staff, and between feet. Keep all garment, face, hair, beard, shadows and dark outline completely opaque and intact; no holes or gray checker remnants. Clean pixel edges. No scenery, text, ground, shadow outside the sprite, or additional poses. Output a single isolated standing character with real alpha transparency.
