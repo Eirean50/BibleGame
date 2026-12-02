@@ -16,6 +16,8 @@ import 'ark_building.dart';
 import 'story_chapter.dart';
 import 'noah_music.dart';
 import 'sword_sound.dart';
+import 'gathering_game.dart';
+import 'noah_matching_game.dart';
 
 class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   // The normal opening uses only the fullscreen movie.
@@ -38,6 +40,7 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   final NoahMusic noahMusic;
   static const warVideoOverlay = 'warVideo';
   static const floodVideoOverlay = 'floodVideo';
+  final floodPlaybackRequested = ValueNotifier(false);
   late final RouterComponent router;
   late final CutsceneComponent cutscene;
   late final EdenCutscene eden;
@@ -74,6 +77,17 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       'prepared/evepoint-solid.png',
       'prepared/snake.png',
       'prepared/wasteland.png',
+      'prepared/gathering-animals.png',
+      'prepared/lionmove-clean.png',
+      'prepared/elephants-clean.png',
+      'prepared/giraffe-clean.png',
+      'prepared/sheep-walk.png',
+      'prepared/noahstatic-clean.png',
+      'prepared/ark-clean.png',
+      'prepared/build-noah-clean.png',
+      'prepared/walkingnoah-clean.png',
+      'prepared/ramp.png',
+      'prepared/noahpoint-clean.png',
       'prepared/sadadameve-solid.png',
       'kingdom.png',
       'heaven.png',
@@ -162,14 +176,24 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
         'arkBuilding': Route(() {
           noahMusic.start();
           return ArkBuilding(
+            onPrepareNext: () => overlays.add(floodVideoOverlay),
+            onDepartureFade: (opacity) => noahMusic.setGain(1.0 - opacity),
             onContinue: () => router.pushReplacementNamed('flood'),
           );
         }, maintainState: false),
         'flood': Route(() {
           noahMusic.stop();
           genesisMusic.fadeOut();
+          floodPlaybackRequested.value = true;
           return _FloodScene(onStarted: () => overlays.add(floodVideoOverlay));
         }, maintainState: false),
+        'gathering': Route(
+          () => GatheringGame(
+            onContinue: () => router.pushReplacementNamed('noahMatching'),
+          ),
+          maintainState: false,
+        ),
+        'noahMatching': Route(() => NoahMatchingGame(), maintainState: false),
       },
     );
     await add(router);
@@ -181,10 +205,23 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
     genesisMusic.update(dt);
   }
 
+  void finishFlood() {
+    if (router.currentRoute.name != 'flood') return;
+    overlays.remove(floodVideoOverlay);
+    router.pushReplacementNamed('gathering');
+  }
+
   @override
   void onRemove() {
     genesisMusic.dispose();
     noahMusic.dispose();
+    floodPlaybackRequested.dispose();
+    for (final scene in descendants().whereType<NoahMatchingGame>()) {
+      scene.disposeScene();
+    }
+    for (final scene in descendants().whereType<GatheringGame>()) {
+      scene.disposeScene();
+    }
     for (final scene in descendants().whereType<ArkBuilding>()) {
       scene.backdrop.disposeArt();
     }
@@ -209,6 +246,12 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
     if (state != AppLifecycleState.resumed) {
       genesisMusic.pause();
       noahMusic.pause();
+      for (final scene in descendants().whereType<NoahMatchingGame>()) {
+        scene.pauseAudio();
+      }
+      for (final scene in descendants().whereType<GatheringGame>()) {
+        scene.pauseAudio();
+      }
       for (final scene in descendants().whereType<NoahCalling>()) {
         scene.pauseAudio();
       }
@@ -224,6 +267,12 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
     } else {
       genesisMusic.resume();
       noahMusic.resume();
+      for (final scene in descendants().whereType<NoahMatchingGame>()) {
+        scene.resumeAudio();
+      }
+      for (final scene in descendants().whereType<GatheringGame>()) {
+        scene.resumeAudio();
+      }
       for (final scene in descendants().whereType<NoahCalling>()) {
         scene.resumeAudio();
       }

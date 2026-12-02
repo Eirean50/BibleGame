@@ -13,7 +13,13 @@ void main() {
     tester.view.physicalSize = const Size(960, 540);
     addTearDown(tester.view.reset);
     var continued = 0;
-    final scene = ArkBuilding(onContinue: () => continued++);
+    var prepared = 0;
+    var fade = 0.0;
+    final scene = ArkBuilding(
+      onContinue: () => continued++,
+      onPrepareNext: () => prepared++,
+      onDepartureFade: (value) => fade = value,
+    );
     final game = FlameGame(children: [scene]);
     final key = GlobalKey();
     await tester.pumpWidget(
@@ -96,9 +102,15 @@ void main() {
     scene.advance();
     game.update(2);
     expect(continued, 0);
+    expect(prepared, 1);
+    expect(fade, 0);
     expect(scene.backdrop.arkBounds.height, greaterThanOrEqualTo(framedHeight));
     await capturePreview(tester, game, key, 'ark-complete-expanded');
+    game.update(1.75);
+    expect(fade, closeTo(.5, .02));
     game.update(100);
+    expect(fade, 1);
+    expect(prepared, 1);
     expect(continued, 1);
     game.update(10);
     expect(continued, 1);

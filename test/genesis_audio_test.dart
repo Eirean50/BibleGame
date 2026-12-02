@@ -155,7 +155,7 @@ void main() {
       (tester) async {
         final sounds = _Sounds();
         final audio = sounds.audio();
-        final scene = ending
+        final Component scene = ending
             ? GardenEnding(audio: audio)
             : EdenCutscene(audio: audio, onFinished: () {});
         final game = _GenesisGame(scene);

@@ -14,8 +14,9 @@ soft pulses and distant bells. The Genesis theme crossfades to this track over
 until both characters eat; replay starts with the original Genesis theme again.
 Rebuild with `dart tool/generate_serpent_music.dart`.
 
-The flood movie also uses this subdued minor-key loop at 14% volume, fading
-in over two seconds, mixed with the movie's original audio at full volume.
+The flood movie also uses this subdued minor-key loop at 14% volume. The movie,
+its original audio, and the music ease in together over 2.5 seconds, with the
+original audio reaching full volume. The movie prepares during the final ark shot.
 Both players allow audio mixing so neither interrupts the other. Flood music stops
 while buffering or backgrounded, resumes with playback, and is disposed when
 leaving or replaying the story.
@@ -101,9 +102,10 @@ with Noah's verse. The music pauses on backgrounding and resumes the current pha
 
 `assets/images/prepared/Choirs From Heaven (Sound Effect) (1).mp3`: user-supplied
 heavenly choir cue for kneeling Noah in Genesis 6:13. Loops at 55% volume
-as the spotlight begins, 2.5 seconds after entering the scene. The same player
+immediately when the kneeling scene appears. The same player
 continues uninterrupted through the instructions and ark construction, stopping
-when the flood movie opens. Stops on app backgrounding or story exit; resumes
+when the flood movie opens, after easing out with the ark's 2.5-second fade.
+Stops on app backgrounding or story exit; resumes
 the loop on return while still in Noah's calling or ark construction.
 
 The village now plays all four user-supplied MP3 files from `assets/images/prepared/`:
@@ -121,3 +123,9 @@ recordings. Retained as a source asset; replaced in the scene by the supplied MP
 
 To rebuild on Windows, run `tool/generate_attack_voice.ps1` from the project root,
 then `dart tool/mix_attack_sound.dart`. The intermediate voice file is in `build/`.
+
+# Gathering pairing feedback
+
+`gathering_wrong_pair.wav` is an original synthesized 0.22-second descending buzz.
+Regenerate with `dart tool/generate_pairing_audio.dart`. It mixes with the existing
+hopeful soundtrack and stops when gameplay is paused or the scene is removed.

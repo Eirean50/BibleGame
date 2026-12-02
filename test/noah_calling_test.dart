@@ -55,13 +55,14 @@ void main() {
       }
     });
     expect(scene.isMounted, isTrue);
+    expect(choir.plays, 1); // Starts as the kneeling scene appears.
     game.pauseEngine();
     expect(scene.backdrop.poseIndex, 0);
     expect(scene.isNarrationVisible, isFalse);
     scene.advance();
     expect(scene.dialogue.currentChar, 0);
     game.update(2.4);
-    expect(choir.plays, 0);
+    expect(choir.plays, 1);
     game.update(.1);
     expect(choir.plays, 1);
     await capturePreview(tester, game, key, 'noah-calling-bowed');

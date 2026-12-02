@@ -1,0 +1,20 @@
+Generator: built-in image_gen tool (transparent_background: true).
+Final assets:
+assets/images/prepared/lionmove-clean.png — edit of user lionmove.png.
+assets/images/prepared/elephants-clean.png — edit of user elephants.png.
+assets/images/prepared/giraffe-clean.png — edit of user giraffe.png.
+assets/images/prepared/sheep-walk.png — new male/female walking atlas, followed by background cleanup.
+Original user images are preserved.
+
+Animal cleanup prompt specification:
+Remove the baked checkerboard background to true transparent alpha. Preserve the exact four-column, two-row arrangement, each animal's right-facing walk poses, male row above female row, dark outlines, pixel-art details and frame alignment. No checkerboard, backdrop, glow, text or new objects.
+
+Sheep generation prompt specification:
+Create a 1536x1024 pixel-art sheep sprite sheet, four columns and two rows. Male ram with horns on the top row and female ewe on the bottom row. Four right-facing walking frames per sex, warm cream wool, cozy pixel RPG style, consistent scale and feet alignment around 85 percent cell height. Transparent background, generous margins, no text, shadows or glow.
+
+Final sheep cleanup prompt (verbatim):
+Remove ALL background and ALL brown glow surrounding these eight sheep sprites. Keep their exact positions, 4-column by 2-row grid, individual right-facing walk poses, pixel outlines and original canvas dimensions. Output actual transparent alpha. Every pixel outside the sheep silhouettes must be fully transparent, including gaps between legs and near horns. No haze, shadows, checkerboard, scenery or new objects. This sprite sheet must overlay grass without visible rectangles.
+
+Runtime crops preserve source alpha and use the two sex rows separately.
+Existing Deer.png supplies distinct stag/doe poses; Bird.png supplies wing animation.
+

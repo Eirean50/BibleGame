@@ -64,12 +64,13 @@ void main() {
       final music = _Music();
       await mount(tester, music);
       expect(platform.sources.single.asset, FloodVideoOverlay.asset);
-      expect(platform.volumes[0], 1);
+      expect(platform.volumes[0], 0);
       expect(platform.mixesWithOthers, isTrue);
       expect(platform.looping[0], isFalse);
       expect(platform.playing, contains(0));
       expect(find.byType(OutlinedButton), findsNothing);
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 3));
+      expect(platform.volumes[0], 1);
       final partial = dialogue(tester);
       expect(partial, isNotEmpty);
       expect(partial.length, lessThan(floodScript.first.length));
@@ -164,6 +165,93 @@ void main() {
     await tester.pump();
     expect(music.disposals, 1);
   });
+
+  testWidgets(
+    'Prepares silently behind the ark, then eases video and audio in together',
+    (tester) async {
+      final requested = ValueNotifier(false);
+      final music = _Music();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Stack(
+            children: [
+              const Text('Ark still visible'),
+              FloodVideoOverlay(music: music, playbackRequested: requested),
+            ],
+          ),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 10));
+      expect(platform.sources.single.asset, FloodVideoOverlay.asset);
+      expect(platform.playing, isEmpty);
+      expect(platform.volumes[0], 0);
+      expect(music.plays, 0);
+      expect(find.byType(VideoPlayer), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      requested.value = true;
+      await tester.pump();
+      expect(platform.sources, hasLength(1));
+      expect(platform.playing, contains(0));
+      await tester.pump(const Duration(milliseconds: 1250));
+      expect(platform.volumes[0], closeTo(.5, .01));
+      expect(music.gain, closeTo(.5, .01));
+      final opacity = tester.widget<Opacity>(
+        find
+            .ancestor(
+              of: find.byType(VideoPlayer),
+              matching: find.byType(Opacity),
+            )
+            .first,
+      );
+      expect(opacity.opacity, closeTo(.5, .01));
+      await tester.pump(const Duration(milliseconds: 1250));
+      expect(platform.volumes[0], 1);
+      expect(music.gain, 1);
+      expect(music.plays, 1);
+      await tester.pumpWidget(const SizedBox());
+      requested.dispose();
+      await tester.pump();
+      expect(music.disposals, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Gathering opens once, after the whole movie, covenant reading hold and fade',
+    (tester) async {
+      final music = _Music();
+      var finished = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FloodVideoOverlay(music: music, onFinished: () => finished++),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      await tester.pump(const Duration(seconds: 30));
+      expect(dialogue(tester), floodScript.last);
+      expect(finished, 0); // Dialogue alone cannot skip the remaining video.
+      platform.streams[0]!.add(VideoEvent(eventType: VideoEventType.completed));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+      expect(finished, 0);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(music.gain, closeTo(.5, .01));
+      expect(finished, 0);
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(finished, 1);
+      expect(music.stops, 1);
+      await tester.pump(const Duration(seconds: 10));
+      expect(finished, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(music.disposals, 1);
+    },
+  );
 
   testWidgets('Video failures offer retry instead of skipping the scene', (
     tester,

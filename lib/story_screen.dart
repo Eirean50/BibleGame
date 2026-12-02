@@ -47,6 +47,8 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
           'noahCalling',
           'arkBuilding',
           'flood',
+          'gathering',
+          'noahMatching',
         ].contains(_game.router.currentRoute.name)) {
       _replay();
     }
@@ -111,7 +113,11 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                 game: _game,
                 overlayBuilderMap: {
                   OldTestamentGame.floodVideoOverlay: (context, game) =>
-                      FloodVideoOverlay(key: ObjectKey(game)),
+                      FloodVideoOverlay(
+                        key: ObjectKey(game),
+                        playbackRequested: game.floodPlaybackRequested,
+                        onFinished: game.finishFlood,
+                      ),
                   OldTestamentGame.warVideoOverlay: (context, game) =>
                       WarVideoOverlay(
                         key: ObjectKey(game),

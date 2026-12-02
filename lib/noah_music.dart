@@ -17,8 +17,13 @@ class NoahMusic {
 
   void start() {
     if (_disposed) return;
+    if (!_active) unawaited(sound.setGain(1));
     _active = true;
     _playIfNeeded();
+  }
+
+  void setGain(double value) {
+    if (!_disposed) unawaited(sound.setGain(value));
   }
 
   void _playIfNeeded() {

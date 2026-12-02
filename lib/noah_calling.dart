@@ -34,15 +34,19 @@ class NoahCalling extends NarratedScene {
   bool _audioDisposed = false;
 
   @override
+  void onMount() {
+    super.onMount();
+    _playChoirIfReady();
+  }
+
+  @override
   void updateTree(double dt) {
     super.updateTree(dt);
     _playChoirIfReady();
   }
 
   void _playChoirIfReady() {
-    if (!_audioPaused &&
-        !_audioDisposed &&
-        backdrop.elapsed >= NoahCallingBackdrop.fadeDuration) {
+    if (!_audioPaused && !_audioDisposed) {
       music.start();
     }
   }

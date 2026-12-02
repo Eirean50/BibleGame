@@ -12,6 +12,7 @@ import 'package:itlective/sword_sound.dart';
 import 'package:itlective/village_scene.dart';
 import 'package:itlective/noah_calling.dart';
 import 'package:itlective/ark_building.dart';
+import 'package:itlective/gathering_game.dart';
 
 import 'story_test_helpers.dart';
 
@@ -305,9 +306,8 @@ void main() {
       game.descendants().whereType<NoahCalling>().single.isMounted,
       isTrue,
     );
-    game.lifecycleStateChange(AppLifecycleState.paused);
-    game.lifecycleStateChange(AppLifecycleState.resumed);
     final noah = game.descendants().whereType<NoahCalling>().single;
+    expect(choir.plays, 1);
     game.update(8);
     expect(choir.plays, 1);
     if (noah.isTyping) noah.advance();
@@ -347,7 +347,7 @@ void main() {
       ark.advance();
     }
     game.update(ArkBuildingBackdrop.constructionDuration);
-    game.update(4);
+    game.update(ArkBuilding.departureHold + ArkBuilding.departureFade);
     for (var i = 0; i < 10; i++) {
       await tester.pump();
       game.update(.01);
@@ -358,6 +358,24 @@ void main() {
     game.lifecycleStateChange(AppLifecycleState.resumed);
     expect(choir.plays, 2); // The old theme cannot return over the movie.
     expect(game.overlays.isActive(OldTestamentGame.floodVideoOverlay), isTrue);
+    expect(game.router.stack, hasLength(1));
+    game.finishFlood();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 300; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        game.update(.01);
+        await tester.pump();
+        if (game.descendants().whereType<GatheringGame>().any(
+          (s) => s.isMounted,
+        )) {
+          break;
+        }
+      }
+    });
+    expect(game.router.currentRoute.name, 'gathering');
+    expect(game.overlays.isActive(OldTestamentGame.floodVideoOverlay), isFalse);
+    expect(game.descendants().whereType<GatheringGame>().single.intro, isTrue);
+    game.finishFlood();
     expect(game.router.stack, hasLength(1));
     await disposeGame(tester);
     expect(soundtrack.disposals, 1);

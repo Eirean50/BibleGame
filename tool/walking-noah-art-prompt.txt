@@ -1,0 +1,7 @@
+Generator: built-in image_gen with transparent_background: true.
+Source: assets/images/prepared/walkingnoah.png (preserved).
+Final: assets/images/prepared/walkingnoah-clean.png.
+The game uses six top-row walking frames and mirrors them for leftward travel.
+
+Prompt:
+Use case: background-extraction. Edit target: the provided Noah walking pixel-art sprite sheet. Remove ALL of the baked gray checkerboard to actual transparent alpha. Preserve exactly the twelve original poses, pixel-art details, staff and robe, six columns and two rows, their precise original positions and sizes, canvas aspect ratio, dark outlines, face, and direction of each pose. Do not shift characters or regularize the layout. Do not redraw, add, crop or mirror anything. Every pixel outside the character silhouettes including between staff and body must be fully transparent. No shadows, glow, haze or checkerboard. This is a production sprite sheet to render on grass.

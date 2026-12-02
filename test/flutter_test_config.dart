@@ -58,6 +58,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
     AudioCache.instance = AudioCache();
     for (final name in [
       'sword_attack.wav',
+      'gathering_wrong_pair.wav',
       'sword_slash.wav',
       'warnew_battle.m4a',
       "Tim Curry's devil laugh (legend).mp3",

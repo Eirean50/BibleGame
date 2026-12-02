@@ -1,0 +1,7 @@
+Generator: built-in image_gen, transparent_background: true.
+Input: assets/images/prepared/noahpoint.png (original preserved).
+Final asset: assets/images/prepared/noahpoint-clean.png.
+The supplied ramp.png is used unchanged as the scene background.
+
+Final prompt:
+Use case: background-extraction. Edit target: the supplied Noah pixel-art sprite sheet. Remove the baked dark gray checkerboard completely and output true transparent alpha. Preserve all twelve original Noah poses, EXACT positions, scale, six-column two-row layout, canvas aspect ratio, beard, staff, robe, pointing hands and dark pixel outlines. The top row includes standing poses and two LEFT-pointing poses at the right; the lower row points RIGHT. Do not reverse, rearrange, crop, redraw, add or remove characters or change their faces. Every pixel outside each character silhouette must be fully transparent, including between staff and body. No checkerboard, backdrop, glow or shadows. This sheet must overlay an outdoor game scene cleanly.

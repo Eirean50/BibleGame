@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/foundation.dart' show ValueChanged;
 
 import 'dialogue_safe_area.dart';
 import 'keyed_art.dart';
@@ -14,7 +15,7 @@ const arkInstructions = [
 ];
 
 class ArkBuilding extends NarratedScene {
-  ArkBuilding({this.onContinue})
+  ArkBuilding({this.onContinue, this.onPrepareNext, this.onDepartureFade})
     : super(
         script: arkInstructions,
         onFinished: () {},
@@ -23,15 +24,31 @@ class ArkBuilding extends NarratedScene {
       );
 
   final VoidCallback? onContinue;
+  final VoidCallback? onPrepareNext;
+  final ValueChanged<double>? onDepartureFade;
+  static const departureHold = 2.5;
+  static const departureFade = 2.5;
   double _departure = 0;
+  bool _preparedNext = false;
   bool _continued = false;
+  double get departureOpacity {
+    final t = ((_departure - departureHold) / departureFade).clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
 
   @override
   void updateTree(double dt) {
+    final wasComplete = backdrop.complete;
     super.updateTree(dt);
     if (onContinue == null || !_instructionsRead || !backdrop.complete) return;
+    if (!_preparedNext) {
+      _preparedNext = true;
+      onPrepareNext?.call();
+    }
+    if (!wasComplete || _continued) return;
     _departure += math.max(0, dt);
-    if (_departure >= 4 && !_continued) {
+    onDepartureFade?.call(departureOpacity);
+    if (_departure >= departureHold + departureFade && !_continued) {
       _continued = true;
       onContinue!();
     }
@@ -66,16 +83,10 @@ class ArkBuilding extends NarratedScene {
         Paint()..color = Color.fromRGBO(0, 0, 0, 1 - backdrop.elapsed / 1.5),
       );
     }
-    if (_departure > 2.5) {
+    if (departureOpacity > 0) {
       canvas.drawRect(
         Offset.zero & size.toSize(),
-        Paint()
-          ..color = Color.fromRGBO(
-            0,
-            0,
-            0,
-            ((_departure - 2.5) / 1.5).clamp(0, 1),
-          ),
+        Paint()..color = Color.fromRGBO(0, 0, 0, departureOpacity),
       );
     }
   }
