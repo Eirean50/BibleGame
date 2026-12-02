@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -11,24 +10,26 @@ import 'flying_bird.dart';
 import 'keyed_art.dart';
 import 'narrated_scene.dart';
 import 'sword_sound.dart';
+import 'noah_music.dart';
 
 const noahCallingVerse =
-    '[6:13] And God said to Noah, "I have determined to make an end of all flesh, for the earth is filled with violence because of them; now I am going to destroy them along with the earth.';
+    'And God said to Noah, "I have determined to make an end of all flesh, for the earth is filled with violence because of them; now I am going to destroy them along with the earth.';
 
 class NoahCalling extends NarratedScene {
-  NoahCalling({SwordSound? choir})
-    : choir = choir ?? SwordSound(asset: choirAsset, volume: .55, loop: true),
+  NoahCalling({SwordSound? choir, NoahMusic? music, this.onContinue})
+    : music = music ?? NoahMusic(sound: choir),
+      _ownsMusic = music == null,
       super(
         script: const [noahCallingVerse],
-        onFinished: () {},
+        onFinished: onContinue ?? () {},
         heading: 'GENESIS / GOD SPEAKS TO NOAH',
-        endHint: 'GENESIS 6:13',
+        endHint: 'TAP TO CONTINUE >',
       );
 
-  static const choirAsset =
-      'images/prepared/Choirs From Heaven (Sound Effect) (1).mp3';
-  final SwordSound choir;
-  bool _choirPlaying = false;
+  static const choirAsset = NoahMusic.asset;
+  final NoahMusic music;
+  final bool _ownsMusic;
+  final VoidCallback? onContinue;
   bool _audioPaused = false;
   bool _audioDisposed = false;
 
@@ -39,32 +40,30 @@ class NoahCalling extends NarratedScene {
   }
 
   void _playChoirIfReady() {
-    if (!_choirPlaying &&
-        !_audioPaused &&
+    if (!_audioPaused &&
         !_audioDisposed &&
         backdrop.elapsed >= NoahCallingBackdrop.fadeDuration) {
-      _choirPlaying = true;
-      unawaited(choir.play());
+      music.start();
     }
   }
 
   void pauseAudio() {
     if (_audioDisposed || _audioPaused) return;
     _audioPaused = true;
-    _choirPlaying = false;
-    unawaited(choir.stop());
+    music.pause();
   }
 
   void resumeAudio() {
     if (_audioDisposed) return;
     _audioPaused = false;
+    music.resume();
     _playChoirIfReady();
   }
 
   void disposeScene() {
     if (!_audioDisposed) {
       _audioDisposed = true;
-      unawaited(choir.dispose());
+      if (_ownsMusic) music.dispose();
     }
     backdrop.disposeArt();
   }
@@ -81,7 +80,7 @@ class NoahCalling extends NarratedScene {
   bool get isNarrationVisible =>
       backdrop.elapsed >= NoahCallingBackdrop.verseStart;
   @override
-  bool get canFinish => false;
+  bool get canFinish => onContinue != null;
   @override
   String get waitingHint => 'GENESIS 6:13';
 
@@ -191,6 +190,7 @@ class NoahCallingBackdrop extends PositionComponent with DialogueSafeArea {
     final height = math.min(actionHeight * .43, size.x * .38);
     final beamTop = Offset(feet.dx + size.x * .14, -30);
     final beamWidth = math.max(height * .66, size.x * .08);
+    final shimmer = lightStrength * (.86 + .14 * math.sin(elapsed * 1.6));
     for (var ray = 0; ray < 3; ray++) {
       final spread = beamWidth * (1 + ray * .32);
       final cone = Path()
@@ -203,8 +203,8 @@ class NoahCallingBackdrop extends PositionComponent with DialogueSafeArea {
         cone,
         Paint()
           ..shader = ui.Gradient.linear(beamTop, feet, [
-            Color.fromRGBO(255, 251, 215, .12 * lightStrength),
-            Color.fromRGBO(255, 238, 171, .075 * lightStrength),
+            Color.fromRGBO(255, 251, 215, .16 * shimmer),
+            Color.fromRGBO(255, 238, 171, .10 * shimmer),
           ]),
       );
     }
@@ -217,10 +217,11 @@ class NoahCallingBackdrop extends PositionComponent with DialogueSafeArea {
       halo,
       Paint()
         ..shader = ui.Gradient.radial(feet, beamWidth * 1.2, [
-          Color.fromRGBO(255, 242, 180, .40 * lightStrength),
+          Color.fromRGBO(255, 242, 180, .48 * shimmer),
           const Color(0x00FFF2B4),
         ]),
     );
+    _renderShimmer(canvas, beamTop, feet, beamWidth, height, shimmer);
     _poses[poseIndex].render(
       canvas,
       position: Vector2(feet.dx, feet.dy),
@@ -249,6 +250,84 @@ class NoahCallingBackdrop extends PositionComponent with DialogueSafeArea {
       );
       canvas.restore();
     }
+  }
+
+  void _renderShimmer(
+    Canvas canvas,
+    Offset top,
+    Offset feet,
+    double width,
+    double height,
+    double strength,
+  ) {
+    if (strength <= 0) return;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, size.x, actionHeight));
+    final glowCenter = feet.translate(0, -height * .55);
+    canvas.drawCircle(
+      glowCenter,
+      height * .85,
+      Paint()
+        ..shader = ui.Gradient.radial(glowCenter, height * .85, [
+          Color.fromRGBO(255, 243, 191, .18 * strength),
+          const Color(0x00FFF3BF),
+        ]),
+    );
+
+    // Slowly shifting narrow rays keep the light alive without flashing.
+    for (var i = 0; i < 4; i++) {
+      final drift = math.sin(elapsed * .4 + i * 1.7) * width * .16;
+      final endX = feet.dx + (i - 1.5) * width * .34 + drift;
+      final ray = Path()
+        ..moveTo(top.dx - 3, top.dy)
+        ..lineTo(top.dx + 3, top.dy)
+        ..lineTo(endX + width * .08, feet.dy)
+        ..lineTo(endX - width * .08, feet.dy)
+        ..close();
+      canvas.drawPath(
+        ray,
+        Paint()
+          ..shader = ui.Gradient.linear(top, feet, [
+            Color.fromRGBO(255, 255, 231, .14 * strength),
+            const Color(0x00FFF8D9),
+          ]),
+      );
+    }
+    // Fixed seeds make drifting, twinkling motes stable across frames/resizes.
+    for (var i = 0; i < 20; i++) {
+      final travel = (i * .173 - elapsed * .045) % 1;
+      final t = .08 + travel * .87;
+      final center = Offset.lerp(top, feet, t)!;
+      final side = math.sin(i * 2.399) * width * t * .76;
+      final point = center.translate(side + math.sin(elapsed * .6 + i) * 3, 0);
+      final twinkle = .5 + .5 * math.sin(elapsed * 2.1 + i * 1.9);
+      final alpha = strength * twinkle * twinkle * math.sin(travel * math.pi);
+      final radius = (size.x / 700).clamp(.8, 1.4) * (1.5 + i % 3 * .5);
+      canvas.drawCircle(
+        point,
+        radius * 4,
+        Paint()
+          ..shader = ui.Gradient.radial(point, radius * 4, [
+            Color.fromRGBO(255, 236, 155, alpha * .45),
+            const Color(0x00FFEC9B),
+          ]),
+      );
+      final star = Path()
+        ..moveTo(point.dx, point.dy - radius * 1.8)
+        ..lineTo(point.dx + radius * .4, point.dy - radius * .4)
+        ..lineTo(point.dx + radius * 1.3, point.dy)
+        ..lineTo(point.dx + radius * .4, point.dy + radius * .4)
+        ..lineTo(point.dx, point.dy + radius * 1.8)
+        ..lineTo(point.dx - radius * .4, point.dy + radius * .4)
+        ..lineTo(point.dx - radius * 1.3, point.dy)
+        ..lineTo(point.dx - radius * .4, point.dy - radius * .4)
+        ..close();
+      canvas.drawPath(
+        star,
+        Paint()..color = Color.fromRGBO(255, 252, 224, alpha * .9),
+      );
+    }
+    canvas.restore();
   }
 
   void disposeArt() {

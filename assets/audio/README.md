@@ -14,6 +14,12 @@ soft pulses and distant bells. The Genesis theme crossfades to this track over
 until both characters eat; replay starts with the original Genesis theme again.
 Rebuild with `dart tool/generate_serpent_music.dart`.
 
+The flood movie also uses this subdued minor-key loop at 14% volume, fading
+in over two seconds, mixed with the movie's original audio at full volume.
+Both players allow audio mixing so neither interrupts the other. Flood music stops
+while buffering or backgrounded, resumes with playback, and is disposed when
+leaving or replaying the story.
+
 `genesis_awakening_music.wav`: original 23.7-second suspense loop with faster
 low pulses, uneasy string chords and high repeating notes. After Eve and Adam
 both bite, it replaces the serpent theme with a 0.8-second crossfade, alongside
@@ -95,8 +101,10 @@ with Noah's verse. The music pauses on backgrounding and resumes the current pha
 
 `assets/images/prepared/Choirs From Heaven (Sound Effect) (1).mp3`: user-supplied
 heavenly choir cue for kneeling Noah in Genesis 6:13. Loops at 55% volume
-as the spotlight begins, 2.5 seconds after entering the scene. Stops on app
-backgrounding or scene exit, and restarts the loop when returning to the scene.
+as the spotlight begins, 2.5 seconds after entering the scene. The same player
+continues uninterrupted through the instructions and ark construction, stopping
+when the flood movie opens. Stops on app backgrounding or story exit; resumes
+the loop on return while still in Noah's calling or ark construction.
 
 The village now plays all four user-supplied MP3 files from `assets/images/prepared/`:
 `medieval war Sound Effect.mp3` (40%),

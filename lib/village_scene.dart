@@ -10,8 +10,8 @@ import 'narrated_scene.dart';
 import 'sword_sound.dart';
 
 const villageScript = [
-  "[6:11] Now the earth was corrupt in God's sight, and the earth was filled with violence.",
-  '[6:12] And God saw that the earth was corrupt; for all flesh had corrupted its ways upon the earth.',
+  "Now the earth was corrupt in God's sight, and the earth was filled with violence.",
+  'And God saw that the earth was corrupt; for all flesh had corrupted its ways upon the earth.',
 ];
 
 class VillageScene extends NarratedScene {

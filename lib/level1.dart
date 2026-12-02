@@ -239,7 +239,11 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
       player,
       enemy,
       for (final fighter in angelTeam)
-        FighterHealthBar(fighter, const Color(0xFF72E6A1)),
+        FighterHealthBar(
+          fighter,
+          const Color(0xFF72E6A1),
+          isPlayer: identical(fighter, player),
+        ),
       for (final fighter in devilTeam)
         FighterHealthBar(fighter, const Color(0xFFF16D76)),
       joystick,
@@ -1291,15 +1295,21 @@ class KingdomFighter extends PositionComponent {
 
 /// Drawn in level coordinates so facing left never reverses the health fill.
 class FighterHealthBar extends Component {
-  FighterHealthBar(this.fighter, this.color);
+  FighterHealthBar(this.fighter, this.color, {this.isPlayer = false});
 
   final KingdomFighter fighter;
   final Color color;
+  final bool isPlayer;
 
   Rect get bounds => Rect.fromCenter(
-    center: Offset(fighter.x, fighter.y - fighter.height / 2 - 9),
-    width: (fighter.height * 0.32).clamp(28.0, 44.0),
-    height: 5,
+    center: Offset(
+      fighter.x,
+      fighter.y - fighter.height / 2 - (isPlayer ? 13 : 9),
+    ),
+    width: isPlayer
+        ? (fighter.height * 0.64).clamp(64.0, 88.0)
+        : (fighter.height * 0.32).clamp(28.0, 44.0),
+    height: isPlayer ? 10 : 5,
   );
 
   @override

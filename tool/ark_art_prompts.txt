@@ -1,0 +1,9 @@
+Method: built-in image_gen, transparent_background=true.
+
+Source: assets/images/BuildNoah.png
+Output: assets/images/prepared/build-noah-clean.png
+Prompt: Use case: background-extraction. Remove the baked checkerboard from this Noah working sprite sheet. Preserve EXACTLY the supplied 12 poses in the SAME 6-column 2-row grid, SAME order, same pixel-art elderly Noah, gray hair/beard, blue-gray robe, brown sash, hammers, saw, workbench, carried timber. Preserve opaque clothing and every tool. Transparent negative spaces between arms, tools and wood. Actual zero-alpha background, no glows, no scenery, no text. Keep the entire sheet composition and pose alignment, do not redesign or combine poses. All figures fully within their equal cells; consistent scale. Game-ready transparent sprite sheet.
+
+Source: assets/images/ark.png
+Output: assets/images/prepared/ark-clean.png
+Prompt: Use case: background-extraction. Remove ONLY the baked checkerboard from the supplied ark construction sprite sheet. Preserve all eight ORIGINAL construction stages in the same 4-column 2-row grid and order, exact wooden boat design, pixel art and perspective. Stage 1 keel timber, 2 curved ribs, 3 framing, 4 hull planking, 5 deck, 6 roof frame, 7 roof and upper cabin, 8 completed ark with side doorway and ramp. Keep consistent scale and base alignment within equal cells. Preserve dark wood shadows and all planks and scaffolding fully opaque. Clear every background gap between beams/ribs/scaffolding to actual transparent alpha. No glow, no backdrop, no water, no scenery, no labels, no extra objects. Whole sprites and ramp fit inside their cells, separated by transparent padding. Do not redesign, reorder, or omit construction stages.

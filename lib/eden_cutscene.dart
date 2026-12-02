@@ -50,8 +50,16 @@ class GardenEnding extends PositionComponent with TapCallbacks {
     this.onNoahTransition,
     this.onVillageTransition,
     bool alreadyFaded = false,
+    bool startWithNoah = false,
   }) : audio = audio ?? GenesisAudio(),
-       _elapsed = alreadyFaded ? holdDuration + fadeDuration : 0;
+       _elapsed = alreadyFaded || startWithNoah
+           ? holdDuration + fadeDuration
+           : 0 {
+    if (startWithNoah) {
+      noah.begin();
+      noah.elapsed = NoahTransitionTiming.verseStart;
+    }
+  }
 
   final GenesisAudio audio;
   final VoidCallback? onNoahTransition;

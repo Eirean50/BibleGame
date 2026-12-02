@@ -84,12 +84,11 @@ void main() {
       story.advance();
     }
     game.update(15);
-    expect(story.dialogue.text, startsWith('[3:1]'));
+    expect(story.dialogue.text, startsWith('Now the serpent'));
     expect(story.canAdvance, isTrue);
     for (var line = 11; line < gardenStoryScript.length; line++) {
       expect(story.textIndex, line);
-      final verse = line < 31 ? line - 10 : [22, 23, 24, 21][line - 31];
-      expect(story.dialogue.text, startsWith('[3:$verse]'));
+      expect(story.dialogue.text, gardenStoryScript[line]);
       if (line == 13) {
         expect(
           story.isTyping,

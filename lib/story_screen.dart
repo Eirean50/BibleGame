@@ -7,9 +7,12 @@ import 'package:flutter/services.dart';
 
 import 'old_testament_game.dart';
 import 'war_video_overlay.dart';
+import 'story_chapter.dart';
+import 'flood_video_overlay.dart';
 
 class StoryScreen extends StatefulWidget {
-  const StoryScreen({super.key});
+  const StoryScreen({super.key, this.chapter});
+  final StoryChapter? chapter;
 
   @override
   State<StoryScreen> createState() => _StoryScreenState();
@@ -18,10 +21,14 @@ class StoryScreen extends StatefulWidget {
 class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
   static const _displayChannel = MethodChannel('daloy/display');
   // Each menu visit and replay owns a fresh game, including all animation clocks.
-  OldTestamentGame _game = OldTestamentGame();
+  late OldTestamentGame _game;
 
   void _replay() {
-    setState(() => _game = OldTestamentGame(startAtGenesis: true));
+    setState(
+      () => _game = OldTestamentGame(
+        chapter: widget.chapter ?? StoryChapter.creation,
+      ),
+    );
   }
 
   @override
@@ -35,6 +42,11 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
           'intro',
           'eden',
           'ending',
+          'noah',
+          'village',
+          'noahCalling',
+          'arkBuilding',
+          'flood',
         ].contains(_game.router.currentRoute.name)) {
       _replay();
     }
@@ -43,6 +55,7 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _game = OldTestamentGame(chapter: widget.chapter);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_enterFullscreen());
   }
@@ -97,6 +110,8 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                 key: ObjectKey(_game),
                 game: _game,
                 overlayBuilderMap: {
+                  OldTestamentGame.floodVideoOverlay: (context, game) =>
+                      FloodVideoOverlay(key: ObjectKey(game)),
                   OldTestamentGame.warVideoOverlay: (context, game) =>
                       WarVideoOverlay(
                         key: ObjectKey(game),

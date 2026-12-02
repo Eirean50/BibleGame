@@ -7,6 +7,9 @@ import 'package:itlective/main_menu_screen.dart';
 import 'package:itlective/creation_backdrop.dart';
 import 'package:itlective/old_testament_game.dart';
 import 'package:itlective/story_screen.dart';
+import 'package:itlective/story_chapter.dart';
+import 'package:itlective/eden_cutscene.dart';
+import 'package:itlective/flood_video_overlay.dart';
 
 import 'story_test_helpers.dart';
 import 'fake_video_platform.dart';
@@ -235,13 +238,20 @@ void main() {
     );
   });
 
-  testWidgets('Main menu shows artwork and only the Play action', (
+  testWidgets('Main menu shows Play and framed Bible Stories shortcuts', (
     tester,
   ) async {
     await tester.pumpWidget(const OldTestamentApp());
     expect(find.text('OLD TESTAMENT'), findsOneWidget);
     expect(find.text('Play'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
+    expect(find.text('Bible Stories'), findsOneWidget);
+    for (final chapter in StoryChapter.values) {
+      expect(
+        find.widgetWithText(OutlinedButton, chapter.label),
+        findsOneWidget,
+      );
+    }
     for (final label in [
       'Pagsusulit at Trivia',
       'Talaan ng Lumang Tipan',
@@ -260,6 +270,105 @@ void main() {
       findsOneWidget,
     );
   });
+
+  for (final chapter in StoryChapter.values) {
+    testWidgets('${chapter.label} shortcut opens its chapter directly', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const OldTestamentApp());
+      final shortcut = find.byKey(ValueKey('chapter-${chapter.name}'));
+      await tester.ensureVisible(shortcut);
+      await tester.tap(shortcut);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      OldTestamentGame currentGame() => tester
+          .state<GameWidgetState<OldTestamentGame>>(
+            find.byType(GameWidget<OldTestamentGame>),
+          )
+          .currentGame;
+      Future<void> waitForChapter(OldTestamentGame game) =>
+          tester.runAsync(() async {
+            for (var i = 0; i < 500; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 10));
+              await tester.pump();
+              if (game.isLoaded &&
+                  game.router.currentRoute.isMounted &&
+                  (chapter != StoryChapter.noah ||
+                      game.descendants().whereType<GardenEnding>().any(
+                        (s) => s.isMounted,
+                      ))) {
+                break;
+              }
+            }
+          });
+      final game = currentGame();
+      await waitForChapter(game);
+      game.pauseEngine();
+      expect(game.initialChapter, chapter);
+      expect(game.router.currentRoute.name, chapter.route);
+      if (chapter != StoryChapter.prologue) {
+        expect(
+          game.overlays.isActive(OldTestamentGame.warVideoOverlay),
+          isFalse,
+        );
+        if (chapter != StoryChapter.flood) {
+          expect(
+            (VideoPlayerPlatform.instance as FakeVideoPlatform).sources,
+            isEmpty,
+          );
+        }
+      }
+      if (chapter == StoryChapter.flood) {
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+        final platform = VideoPlayerPlatform.instance as FakeVideoPlatform;
+        expect(
+          game.overlays.isActive(OldTestamentGame.floodVideoOverlay),
+          isTrue,
+        );
+        expect(platform.sources.single.asset, FloodVideoOverlay.asset);
+        expect(platform.playing, contains(0));
+        await tester.pump(const Duration(seconds: 3));
+        final line = tester
+            .widget<Text>(find.byKey(const ValueKey('flood-dialogue')))
+            .data!;
+        expect(line, isNotEmpty);
+        expect(floodScript.first, startsWith(line));
+        await tester.tap(find.byTooltip('Ulitin ang cutscene'));
+        await tester.pump();
+        final replay = currentGame();
+        await waitForChapter(replay);
+        replay.pauseEngine();
+        for (var i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+        expect(replay.router.currentRoute.name, 'flood');
+        expect(replay, isNot(same(game)));
+        expect(platform.sources, hasLength(2));
+        expect(platform.sources.last.asset, FloodVideoOverlay.asset);
+      }
+      if (chapter == StoryChapter.noah) {
+        final arrival = game.descendants().whereType<GardenEnding>().single;
+        expect(arrival.noah.active, isTrue);
+        expect(arrival.blackOpacity, 1);
+        game.update(8);
+        expect(arrival.noah.houseOpacity, 1);
+        await tester.tap(find.byTooltip('Ulitin ang cutscene'));
+        await tester.pump();
+        final replay = currentGame();
+        await waitForChapter(replay);
+        replay.pauseEngine();
+        expect(replay.router.currentRoute.name, 'noah');
+        expect(replay, isNot(same(game)));
+      }
+      await tester.tap(find.byTooltip('Bumalik sa menu'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Bible Stories'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final size in [
     const Size(320, 568),
@@ -285,6 +394,10 @@ void main() {
           lessThanOrEqualTo(size.height - 24),
         );
         expect(find.text('Play').hitTestable(), findsOneWidget);
+        await tester.ensureVisible(find.byKey(const ValueKey('chapter-flood')));
+        await tester.pumpAndSettle();
+        expect(find.text('Flood').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
     }
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'keyed_art.dart';
 import 'story_screen.dart';
+import 'story_chapter.dart';
 
 const _gold = Color(0xFFE7C78D);
 const _ink = Color(0xFF101B32);
@@ -87,7 +88,7 @@ class MainMenuScreen extends StatelessWidget {
                             : Alignment.bottomCenter,
                         child: Padding(
                           padding: EdgeInsets.only(
-                            top: wide || compact ? 0 : safe.maxHeight * 0.28,
+                            top: wide || compact ? 0 : safe.maxHeight * 0.14,
                           ),
                           child: SizedBox(
                             width: wide
@@ -188,6 +189,95 @@ class MainMenuScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
+                                ),
+                                const SizedBox(height: 24),
+                                const Text(
+                                  'Bible Stories',
+                                  style: TextStyle(
+                                    fontFamily: 'PixelifySans',
+                                    fontSize: 22,
+                                    color: Color(0xFFFFF0CF),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final columns = constraints.maxWidth >= 440
+                                        ? 4
+                                        : 2;
+                                    return Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final chapter
+                                            in StoryChapter.values)
+                                          SizedBox(
+                                            width:
+                                                (constraints.maxWidth -
+                                                    8 * (columns - 1)) /
+                                                columns,
+                                            child: OutlinedButton(
+                                              key: ValueKey(
+                                                'chapter-${chapter.name}',
+                                              ),
+                                              onPressed: () =>
+                                                  Navigator.of(context).push(
+                                                    MaterialPageRoute<void>(
+                                                      builder: (_) =>
+                                                          StoryScreen(
+                                                            chapter: chapter,
+                                                          ),
+                                                    ),
+                                                  ),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: const Color(
+                                                  0xFFFFF0CF,
+                                                ),
+                                                backgroundColor: const Color(
+                                                  0xC9101B32,
+                                                ),
+                                                side: const BorderSide(
+                                                  color: _gold,
+                                                  width: 1.5,
+                                                ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(3),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 12,
+                                                    ),
+                                                minimumSize: const Size(0, 74),
+                                              ),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.auto_stories_outlined,
+                                                    size: 22,
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  FittedBox(
+                                                    fit: BoxFit.scaleDown,
+                                                    child: Text(
+                                                      chapter.label,
+                                                      maxLines: 1,
+                                                      style: const TextStyle(
+                                                        fontFamily:
+                                                            'PixelifySans',
+                                                        fontSize: 17,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ],
                             ),

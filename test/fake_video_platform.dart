@@ -11,6 +11,7 @@ class FakeVideoPlatform extends VideoPlayerPlatform {
   final playing = <int>{};
   final looping = <int, bool>{};
   final volumes = <int, double>{};
+  bool mixesWithOthers = false;
   bool initializeImmediately = true;
   bool rejectAutoplay = false;
   bool autoplayErrorViaStream = false;
@@ -52,6 +53,8 @@ class FakeVideoPlatform extends VideoPlayerPlatform {
   @override
   Future<void> setVolume(int playerId, double value) async =>
       volumes[playerId] = value;
+  @override
+  Future<void> setMixWithOthers(bool value) async => mixesWithOthers = value;
   @override
   Future<void> play(int playerId) async {
     if (rejectAutoplay && volumes[playerId] != 0) {

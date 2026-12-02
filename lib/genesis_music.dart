@@ -87,10 +87,10 @@ class GenesisMusic {
   void useJudgmentTheme() => _select(3);
   void useChaseTheme() => _select(4);
 
-  void beginNoahTransition() {
+  void beginNoahTransition({bool skipSilence = false}) {
     if (_disposed || _noahElapsed != null) return;
     _from = List.of(_gains);
-    _noahElapsed = 0;
+    _noahElapsed = skipSilence ? NoahTransitionTiming.verseStart : 0;
     _active = true;
   }
 

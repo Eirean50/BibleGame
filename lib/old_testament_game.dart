@@ -1,4 +1,5 @@
 import 'package:flame/events.dart';
+import 'package:flame/components.dart' show Component;
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart' hide Route;
 
@@ -11,19 +12,32 @@ import 'genesis_audio.dart';
 import 'genesis_music.dart';
 import 'village_scene.dart';
 import 'noah_calling.dart';
+import 'ark_building.dart';
+import 'story_chapter.dart';
+import 'noah_music.dart';
+import 'sword_sound.dart';
 
 class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   // The normal opening uses only the fullscreen movie.
   OldTestamentGame({
     this.playWarVideo = true,
     this.startAtGenesis = false,
+    this.chapter,
     GenesisMusic? genesisMusic,
-  }) : genesisMusic = genesisMusic ?? GenesisMusic();
+    SwordSound? noahChoir,
+  }) : genesisMusic = genesisMusic ?? GenesisMusic(),
+       noahMusic = NoahMusic(sound: noahChoir);
 
   final bool playWarVideo;
   final bool startAtGenesis;
+  final StoryChapter? chapter;
+  StoryChapter get initialChapter =>
+      chapter ??
+      (startAtGenesis ? StoryChapter.creation : StoryChapter.prologue);
   final GenesisMusic genesisMusic;
+  final NoahMusic noahMusic;
   static const warVideoOverlay = 'warVideo';
+  static const floodVideoOverlay = 'floodVideo';
   late final RouterComponent router;
   late final CutsceneComponent cutscene;
   late final EdenCutscene eden;
@@ -73,7 +87,7 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       for (final name in preparedArtNames) 'prepared/$name',
     ]);
     router = RouterComponent(
-      initialRoute: startAtGenesis ? 'intro' : 'war',
+      initialRoute: initialChapter.route,
       routes: {
         'war': Route(
           () => war = WarCutscene(
@@ -127,7 +141,35 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
           ),
           maintainState: false,
         ),
-        'noahCalling': Route(() => NoahCalling(), maintainState: false),
+        'noah': Route(() {
+          genesisMusic.beginNoahTransition(skipSilence: true);
+          return GardenEnding(
+            alreadyFaded: true,
+            startWithNoah: true,
+            onVillageTransition: () {
+              genesisMusic.fadeOut();
+              router.pushReplacementNamed('village');
+            },
+          );
+        }, maintainState: false),
+        'noahCalling': Route(
+          () => NoahCalling(
+            music: noahMusic,
+            onContinue: () => router.pushReplacementNamed('arkBuilding'),
+          ),
+          maintainState: false,
+        ),
+        'arkBuilding': Route(() {
+          noahMusic.start();
+          return ArkBuilding(
+            onContinue: () => router.pushReplacementNamed('flood'),
+          );
+        }, maintainState: false),
+        'flood': Route(() {
+          noahMusic.stop();
+          genesisMusic.fadeOut();
+          return _FloodScene(onStarted: () => overlays.add(floodVideoOverlay));
+        }, maintainState: false),
       },
     );
     await add(router);
@@ -142,6 +184,10 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   @override
   void onRemove() {
     genesisMusic.dispose();
+    noahMusic.dispose();
+    for (final scene in descendants().whereType<ArkBuilding>()) {
+      scene.backdrop.disposeArt();
+    }
     for (final scene in descendants().whereType<NoahCalling>()) {
       scene.disposeScene();
     }
@@ -162,6 +208,7 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   void lifecycleStateChange(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
       genesisMusic.pause();
+      noahMusic.pause();
       for (final scene in descendants().whereType<NoahCalling>()) {
         scene.pauseAudio();
       }
@@ -176,6 +223,7 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       }
     } else {
       genesisMusic.resume();
+      noahMusic.resume();
       for (final scene in descendants().whereType<NoahCalling>()) {
         scene.resumeAudio();
       }
@@ -190,5 +238,15 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       }
     }
     super.lifecycleStateChange(state);
+  }
+}
+
+class _FloodScene extends Component {
+  _FloodScene({required this.onStarted});
+  final VoidCallback onStarted;
+  @override
+  void onMount() {
+    super.onMount();
+    onStarted();
   }
 }

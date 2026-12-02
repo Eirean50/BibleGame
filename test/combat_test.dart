@@ -162,8 +162,12 @@ void main() {
       expect(player.isMoving, isFalse);
       expect(enemy.isMoving, isFalse);
       for (final bar in bars) {
-        expect(bar.bounds.width, lessThanOrEqualTo(44));
-        expect(bar.bounds.height, 5);
+        final isPlayer = identical(bar.fighter, player);
+        expect(
+          bar.bounds.width,
+          isPlayer ? inInclusiveRange(64, 88) : lessThanOrEqualTo(44),
+        );
+        expect(bar.bounds.height, isPlayer ? 10 : 5);
         expect(
           bar.bounds.bottom,
           lessThan(bar.fighter.y - bar.fighter.height / 2),

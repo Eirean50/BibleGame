@@ -7,11 +7,13 @@ class SwordSound {
     this.asset = 'audio/sword_slash.wav',
     this.volume = 0.75,
     this.loop = false,
+    this.mixWithOthers = false,
   });
 
   final String asset;
   final double volume;
   final bool loop;
+  final bool mixWithOthers;
   AudioPlayer? _player;
   Future<void>? _preparation;
   bool _disposed = false;
@@ -19,6 +21,12 @@ class SwordSound {
   double _gain = 1;
 
   Future<void> _prepare(AudioPlayer player) async {
+    if (mixWithOthers) {
+      await player.setAudioContext(
+        AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers)
+            .build(),
+      );
+    }
     await player.setReleaseMode(loop ? ReleaseMode.loop : ReleaseMode.stop);
     await player.setVolume(volume * _gain);
     await player.setSource(AssetSource(asset));

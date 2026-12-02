@@ -11,16 +11,18 @@ import 'package:itlective/garden_story.dart';
 import 'package:itlective/sword_sound.dart';
 import 'package:itlective/village_scene.dart';
 import 'package:itlective/noah_calling.dart';
+import 'package:itlective/ark_building.dart';
 
 import 'story_test_helpers.dart';
 
 class _MusicSound extends SwordSound {
   int plays = 0;
   int disposals = 0;
+  int stops = 0;
   @override
   Future<void> play() async => plays++;
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => stops++;
   @override
   Future<void> dispose() async => disposals++;
 }
@@ -28,9 +30,24 @@ class _MusicSound extends SwordSound {
 Future<OldTestamentGame> mountGame(
   WidgetTester tester, {
   GenesisMusic? music,
+  SwordSound? noahChoir,
 }) async {
-  final game = OldTestamentGame(playWarVideo: false, genesisMusic: music);
-  await tester.pumpWidget(MaterialApp(home: GameWidget(game: game)));
+  final game = OldTestamentGame(
+    playWarVideo: false,
+    genesisMusic: music,
+    noahChoir: noahChoir,
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: GameWidget(
+        game: game,
+        overlayBuilderMap: {
+          OldTestamentGame.floodVideoOverlay: (context, game) =>
+              const SizedBox(),
+        },
+      ),
+    ),
+  );
   await enterGenesis(tester, game);
   game.pauseEngine();
   await tester.pumpAndSettle();
@@ -54,8 +71,10 @@ void main() {
     final judgmentTrack = _MusicSound();
     final chaseTrack = _MusicSound();
     final hopefulTrack = _MusicSound();
+    final choir = _MusicSound();
     final game = await mountGame(
       tester,
+      noahChoir: choir,
       music: GenesisMusic(
         sound: soundtrack,
         serpentSound: serpentTrack,
@@ -288,6 +307,58 @@ void main() {
     );
     game.lifecycleStateChange(AppLifecycleState.paused);
     game.lifecycleStateChange(AppLifecycleState.resumed);
+    final noah = game.descendants().whereType<NoahCalling>().single;
+    game.update(8);
+    expect(choir.plays, 1);
+    if (noah.isTyping) noah.advance();
+    noah.advance();
+    noah.advance();
+    await tester.runAsync(() async {
+      for (var i = 0; i < 300; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        game.update(.01);
+        await tester.pump();
+        if (game.descendants().whereType<ArkBuilding>().any(
+          (s) => s.isMounted,
+        )) {
+          break;
+        }
+      }
+    });
+    expect(game.router.currentRoute.name, 'arkBuilding');
+    expect(game.router.stack, hasLength(1));
+    expect(
+      game.descendants().whereType<ArkBuilding>().single.isMounted,
+      isTrue,
+    );
+    final ark = game.descendants().whereType<ArkBuilding>().single;
+    // The scene handoff keeps the same live player and playback position.
+    expect(choir.plays, 1);
+    expect(choir.stops, 0);
+    expect(choir.disposals, 0);
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    expect(choir.stops, 1);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    expect(choir.plays, 2);
+    for (var i = 0; i < arkInstructions.length; i++) {
+      if (ark.isTyping) ark.advance();
+      ark.advance();
+    }
+    game.update(ArkBuildingBackdrop.constructionDuration);
+    game.update(4);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+      game.update(.01);
+    }
+    expect(game.router.currentRoute.name, 'flood');
+    expect(choir.stops, 2);
+    game.lifecycleStateChange(AppLifecycleState.paused);
+    game.lifecycleStateChange(AppLifecycleState.resumed);
+    expect(choir.plays, 2); // The old theme cannot return over the movie.
+    expect(game.overlays.isActive(OldTestamentGame.floodVideoOverlay), isTrue);
+    expect(game.router.stack, hasLength(1));
     await disposeGame(tester);
     expect(soundtrack.disposals, 1);
     expect(serpentTrack.disposals, 1);
@@ -295,6 +366,7 @@ void main() {
     expect(judgmentTrack.disposals, 1);
     expect(chaseTrack.disposals, 1);
     expect(hopefulTrack.disposals, 1);
+    expect(choir.disposals, 1);
   });
 
   testWidgets('Eden keeps camera progress and fits dialogue after resizing', (

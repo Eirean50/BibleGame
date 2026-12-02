@@ -23,6 +23,30 @@ class _Sound extends SwordSound {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'Noah chapter shortcut fades directly into hope without earlier music',
+    () {
+      final opening = _Sound();
+      final hope = _Sound();
+      final music = GenesisMusic(
+        sound: opening,
+        serpentSound: _Sound(),
+        awakeningSound: _Sound(),
+        judgmentSound: _Sound(),
+        chaseSound: _Sound(),
+        hopefulSound: hope,
+      );
+      music.beginNoahTransition(skipSilence: true);
+      music.update(1);
+      expect(opening.plays, 0);
+      expect(hope.plays, 1);
+      expect(hope.gain, .5);
+      music.update(1);
+      expect(hope.gain, 1);
+      music.dispose();
+    },
+  );
+
   test('Village fades hope to silence and resume does not restart it', () {
     final hope = _Sound();
     final music = GenesisMusic(
