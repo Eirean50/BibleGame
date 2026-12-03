@@ -12,11 +12,13 @@ import 'keyed_art.dart';
 import 'minigame_script.dart';
 import 'noah_matching_model.dart';
 import 'sword_sound.dart';
+import 'ui_click_sound.dart';
 
 /// A second matching game: watch Noah point, then choose one of three cards.
 class NoahMatchingGame extends PositionComponent
     with TapCallbacks, KeyboardHandler, HoverCallbacks {
   NoahMatchingGame({
+    this.onContinue,
     NoahMatchingModel? model,
     SwordSound? music,
     SwordSound? errorSound,
@@ -36,6 +38,11 @@ class NoahMatchingGame extends PositionComponent
              mixWithOthers: true,
            );
   NoahMatchingModel model;
+  final VoidCallback? onContinue;
+  double _completionTime = 0;
+  bool _continued = false;
+  double get completionFade =>
+      onContinue == null ? 0 : ((_completionTime - 1.2) / 1.0).clamp(0.0, 1.0);
   final SwordSound music, errorSound;
   final _ownedArt = <Sprite>[];
   List<List<List<Sprite>>> _frames = [];
@@ -198,7 +205,7 @@ class NoahMatchingGame extends PositionComponent
   }
 
   void _playMusic() {
-    if (_disposed || _backgrounded || paused || _playing) return;
+    if (_disposed || _backgrounded || paused || _playing || _continued) return;
     _playing = true;
     unawaited(music.play());
   }
@@ -240,6 +247,9 @@ class NoahMatchingGame extends PositionComponent
   }
 
   void restart() {
+    _completionTime = 0;
+    _continued = false;
+    unawaited(music.setGain(1));
     _hoveredCard = -1;
     model = NoahMatchingModel();
     _entry = 0;
@@ -255,6 +265,15 @@ class NoahMatchingGame extends PositionComponent
     _entry += math.min(dt, .25);
     if (!intro) model.update(dt);
     if (model.phase != NoahMatchPhase.choosing) _hoveredCard = -1;
+    if (model.complete && onContinue != null && !_continued) {
+      _completionTime += math.min(dt, .25);
+      unawaited(music.setGain(1 - completionFade));
+      if (_completionTime >= 2.2) {
+        _continued = true;
+        _stopMusic();
+        onContinue!();
+      }
+    }
   }
 
   void choose(int index) {
@@ -266,25 +285,34 @@ class NoahMatchingGame extends PositionComponent
 
   void tapAt(Offset p) {
     if (_disposed || _backgrounded) return;
+    if (model.complete && onContinue != null) return;
     if (intro) {
-      if (introButton.contains(p)) intro = false;
+      if (introButton.contains(p)) {
+        UiClickSound.play();
+        intro = false;
+      }
       return;
     }
     if (paused) {
       if (resumeButton.contains(p)) {
+        UiClickSound.play();
         paused = false;
         _playMusic();
       }
       return;
     }
     if (pauseButton.contains(p)) {
+      UiClickSound.play();
       _hoveredCard = -1;
       paused = true;
       _stopMusic();
       return;
     }
     if (model.complete) {
-      if (replayButton.contains(p)) restart();
+      if (replayButton.contains(p)) {
+        UiClickSound.play();
+        restart();
+      }
       return;
     }
     for (var i = 0; i < 3; i++) {
@@ -300,6 +328,7 @@ class NoahMatchingGame extends PositionComponent
   @override
   bool onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
     if (_disposed || _backgrounded || event is! KeyDownEvent) return true;
+    if (model.complete && onContinue != null) return false;
     if (intro) {
       if (event.logicalKey == LogicalKeyboardKey.enter) intro = false;
       return false;
@@ -648,6 +677,12 @@ class NoahMatchingGame extends PositionComponent
         Paint()..color = Color.fromRGBO(0, 0, 0, (1 - _entry / .8).clamp(0, 1)),
       );
     }
+    if (completionFade > 0) {
+      canvas.drawRect(
+        Offset.zero & size.toSize(),
+        Paint()..color = Color.fromRGBO(0, 0, 0, completionFade),
+      );
+    }
   }
 
   void _drawer(Canvas canvas) {
@@ -670,7 +705,11 @@ class NoahMatchingGame extends PositionComponent
           : cream,
     );
     if (model.complete) {
-      _button(canvas, replayButton, 'PLAY AGAIN');
+      if (onContinue == null) {
+        _button(canvas, replayButton, 'PLAY AGAIN');
+      } else {
+        _text(canvas, 'Entering the Ark...', replayButton, 20, cream);
+      }
       return;
     }
     if (!model.cardsVisible) {

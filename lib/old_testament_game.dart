@@ -38,13 +38,19 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
   final GenesisMusic genesisMusic;
   final NoahMusic noahMusic;
   static const warVideoOverlay = 'warVideo';
+  static const faceoffOverlay = 'faceoffVideo';
+  static const luciferFallOverlay = 'luciferFallVideo';
+  static const hellOverlay = 'hellScene';
   static const floodVideoOverlay = 'floodVideo';
+  static const boardingVideoOverlay = 'boardingVideo';
+  static const actArkVideoOverlay = 'actArkVideo';
   final floodPlaybackRequested = ValueNotifier(false);
   late final RouterComponent router;
   late final CutsceneComponent cutscene;
   late final EdenCutscene eden;
   late final WarCutscene war;
   late final Level1 kingdom;
+  bool _fadeIntoGenesis = false;
 
   @override
   Color backgroundColor() => const Color(0xFF090E20);
@@ -119,6 +125,7 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
         'intro': Route(() {
           genesisMusic.start();
           return cutscene = CutsceneComponent(
+            fadeIn: _fadeIntoGenesis,
             onFinished: () => router.pushReplacementNamed('eden'),
           );
         }, maintainState: false),
@@ -135,7 +142,30 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
         'Level1': Route(
           () => kingdom = Level1(
             onContinue: () => router.pushReplacementNamed('intro'),
+            onVictory: () => router.pushReplacementNamed('faceoff'),
           ),
+          maintainState: false,
+        ),
+        'faceoff': Route(
+          () => _FloodScene(onStarted: () => overlays.add(faceoffOverlay)),
+          maintainState: false,
+        ),
+        'boss': Route(
+          () => Level1(
+            bossMode: true,
+            reinforcements: 1,
+            secondWaveSize: 0,
+            heavenBattleEnabled: false,
+            onVictory: () => router.pushReplacementNamed('luciferFall'),
+          ),
+          maintainState: false,
+        ),
+        'luciferFall': Route(
+          () => _FloodScene(onStarted: () => overlays.add(luciferFallOverlay)),
+          maintainState: false,
+        ),
+        'hell': Route(
+          () => _FloodScene(onStarted: () => overlays.add(hellOverlay)),
           maintainState: false,
         ),
         'ending': Route(() {
@@ -186,7 +216,21 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
           ),
           maintainState: false,
         ),
-        'noahMatching': Route(() => NoahMatchingGame(), maintainState: false),
+        'noahMatching': Route(
+          () => NoahMatchingGame(
+            onContinue: () => router.pushReplacementNamed('boarding'),
+          ),
+          maintainState: false,
+        ),
+        'boarding': Route(
+          () =>
+              _FloodScene(onStarted: () => overlays.add(boardingVideoOverlay)),
+          maintainState: false,
+        ),
+        'actArk': Route(
+          () => _FloodScene(onStarted: () => overlays.add(actArkVideoOverlay)),
+          maintainState: false,
+        ),
       },
     );
     await add(router);
@@ -202,6 +246,27 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
     if (router.currentRoute.name != 'flood') return;
     overlays.remove(floodVideoOverlay);
     router.pushReplacementNamed('gathering');
+  }
+
+  void finishFaceoff() => _finishPrologue('faceoff', faceoffOverlay, 'boss');
+  void finishLuciferFall() =>
+      _finishPrologue('luciferFall', luciferFallOverlay, 'hell');
+  void finishHell() {
+    if (router.currentRoute.name != 'hell') return;
+    _fadeIntoGenesis = true;
+    _finishPrologue('hell', hellOverlay, 'intro');
+  }
+
+  void _finishPrologue(String route, String overlay, String next) {
+    if (router.currentRoute.name != route) return;
+    overlays.remove(overlay);
+    router.pushReplacementNamed(next);
+  }
+
+  void finishBoarding() {
+    if (router.currentRoute.name != 'boarding') return;
+    overlays.remove(boardingVideoOverlay);
+    router.pushReplacementNamed('actArk');
   }
 
   @override

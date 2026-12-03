@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import 'ui_click_sound.dart';
+
 /// Fullscreen movie playback without a separate scene background or frame.
 class WarVideoOverlay extends StatefulWidget {
   const WarVideoOverlay({
@@ -261,7 +263,7 @@ class _WarVideoOverlayState extends State<WarVideoOverlay> {
             bottom: 12,
             child: IconButton.filled(
               tooltip: _muted ? 'Enable sound' : 'Mute sound',
-              onPressed: _toggleSound,
+              onPressed: UiClickSound.wrap(_toggleSound),
               icon: Icon(_muted ? Icons.volume_off : Icons.volume_up),
             ),
           ),
@@ -278,7 +280,7 @@ class _WarVideoOverlayState extends State<WarVideoOverlay> {
               shape: const RoundedRectangleBorder(),
               textStyle: const TextStyle(fontFamily: 'monospace', fontSize: 12),
             ),
-            onPressed: _finish,
+            onPressed: UiClickSound.wrap(_finish),
             child: const Text('SKIP TO GAMEPLAY >'),
           ),
         ),

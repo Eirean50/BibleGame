@@ -187,12 +187,20 @@ void main() {
       game.update(2);
       expect(ending.noah.familyOpacity, 1);
       for (final size in [
+        const Size(1920, 947),
         const Size(960, 540),
         const Size(320, 568),
         const Size(568, 320),
       ]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
+        final panel = ending.noah.familyDialogueBounds;
+        final body = ending.noah.familyTextArea;
+        expect(panel.left, greaterThanOrEqualTo(0));
+        expect(panel.right, lessThanOrEqualTo(size.width));
+        expect(panel.bottom, lessThan(size.height - 30));
+        expect(panel.contains(body.topLeft), isTrue);
+        expect(panel.contains(body.bottomRight), isTrue);
         await capturePreview(
           tester,
           game,

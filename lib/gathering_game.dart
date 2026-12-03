@@ -11,6 +11,7 @@ import 'genesis_music.dart';
 import 'keyed_art.dart';
 import 'minigame_script.dart';
 import 'sword_sound.dart';
+import 'ui_click_sound.dart';
 
 /// Collect timber and construct the Ark before Noah's animal-card game.
 class GatheringGame extends PositionComponent
@@ -342,6 +343,7 @@ class GatheringGame extends PositionComponent
     if (_disposed || _backgrounded) return;
     if (intro || paused || model.won) {
       if (beginButton.contains(p)) {
+        UiClickSound.play();
         if (intro && scriptIntro) {
           scriptIntro = false;
           return;
@@ -351,6 +353,7 @@ class GatheringGame extends PositionComponent
       return;
     }
     if (pauseButton.contains(p)) {
+      UiClickSound.play();
       paused = true;
       _keys = {};
       _touchMoves.clear();

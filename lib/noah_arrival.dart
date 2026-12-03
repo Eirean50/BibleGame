@@ -5,6 +5,7 @@ import 'package:flutter/painting.dart';
 
 import 'keyed_art.dart';
 import 'noah_transition_timing.dart';
+import 'story_dialogue_panel.dart';
 
 const noahFavorText = 'But Noah found favor in the sight of the LORD.';
 const noahFamilyText =
@@ -18,6 +19,33 @@ class NoahArrival extends PositionComponent {
   Sprite? _house;
   Sprite? _noah;
   Sprite? _family;
+  final _familyPanel = StoryDialoguePanel();
+  Rect get familyDialogueBounds {
+    final width = math.min(1160.0, size.x - 24);
+    final height = math.min(
+      size.y - 56,
+      size.x < 500
+          ? (size.y * .40).clamp(200.0, 260.0)
+          : (size.y * .28).clamp(size.y < 400 ? 144.0 : 180.0, 220.0),
+    );
+    return Rect.fromLTWH(
+      (size.x - width) / 2,
+      size.y - height - 44,
+      width,
+      height,
+    );
+  }
+
+  Rect get familyTextArea {
+    final box = familyDialogueBounds;
+    return Rect.fromLTRB(
+      box.left + 24,
+      box.top + 36,
+      box.right - 24,
+      box.bottom - 36,
+    );
+  }
+
   bool get active => elapsed >= 0;
   double get verseOpacity =>
       ((elapsed - NoahTransitionTiming.verseStart) / 2).clamp(0.0, 1.0);
@@ -53,8 +81,6 @@ class NoahArrival extends PositionComponent {
   void render(Canvas canvas) {
     if (!active) return;
     final viewport = Offset.zero & size.toSize();
-    final familyText = _passage(noahFamilyText, family: true);
-    final familyTextTop = size.y - familyText.height - 48;
     if (houseOpacity > 0 && _house != null) {
       canvas.saveLayer(
         viewport,
@@ -65,33 +91,26 @@ class NoahArrival extends PositionComponent {
         _house!.srcSize.toSize(),
         size.toSize(),
       );
+      final source = const Alignment(
+        -.4,
+        0,
+      ).inscribe(fitted.source, _house!.src);
+      final familyFeet = math.min(size.y * .79, familyDialogueBounds.top - 12);
+      final zoom = ((size.y - familyFeet) / (size.y * .21)).clamp(1.0, 3.5);
+      final familySource = Rect.fromLTWH(
+        source.center.dx - source.width / zoom / 2,
+        source.bottom - source.height / zoom,
+        source.width / zoom,
+        source.height / zoom,
+      );
+      final cameraT =
+          familyTextOpacity * familyTextOpacity * (3 - 2 * familyTextOpacity);
       canvas.drawImageRect(
         _house!.image,
-        const Alignment(-.4, 0).inscribe(fitted.source, _house!.src),
+        Rect.lerp(source, familySource, cameraT)!,
         viewport,
         Paint()..filterQuality = FilterQuality.none,
       );
-      // Reframe the yard above the longer passage so the family stands on
-      // visible ground instead of overlapping the text or floating over a roof.
-      final familyStage = Rect.fromLTWH(0, 0, size.x, familyTextTop - 12);
-      if (familyTextOpacity > 0) {
-        final familyFit = applyBoxFit(
-          BoxFit.cover,
-          _house!.srcSize.toSize(),
-          familyStage.size,
-        );
-        canvas.saveLayer(
-          familyStage,
-          Paint()..color = Color.fromRGBO(255, 255, 255, familyTextOpacity),
-        );
-        canvas.drawImageRect(
-          _house!.image,
-          Alignment.bottomCenter.inscribe(familyFit.source, _house!.src),
-          familyStage,
-          Paint()..filterQuality = FilterQuality.none,
-        );
-        canvas.restore();
-      }
       final height = math.min(size.y * .31, size.x * .32);
       _noah!.render(
         canvas,
@@ -104,13 +123,14 @@ class NoahArrival extends PositionComponent {
       );
       if (familyOpacity > 0 && _family != null) {
         final ratio = _family!.srcSize.x / _family!.srcSize.y;
+        final feet = math.min(size.y * .79, familyDialogueBounds.top - 12);
         final height = math.min(
-          math.min(familyStage.height * .75, (size.x - 24) / ratio),
-          math.max(1.0, familyTextTop - 30),
+          math.min(size.y * .43, (size.x - 32) / ratio),
+          math.max(1.0, feet - 12),
         );
         _family!.render(
           canvas,
-          position: Vector2(size.x * .5, familyStage.height * .94),
+          position: Vector2(size.x * .5, feet),
           size: Vector2(height * ratio, height),
           anchor: Anchor.bottomCenter,
           overridePaint: Paint()
@@ -120,39 +140,86 @@ class NoahArrival extends PositionComponent {
       }
       canvas.restore();
     }
-    if (familyTextOpacity > 0) {
-      _drawPassage(canvas, familyText, familyTextTop, familyTextOpacity);
+    if (familyTextOpacity > .5) {
+      _drawFamilyDialogue(canvas, (familyTextOpacity - .5) * 2);
     }
-    familyText.dispose();
-    if (verseOpacity <= 0 || familyTextOpacity >= 1) return;
+    if (verseOpacity <= 0 || familyTextOpacity >= .5) return;
     final text = _passage(noahFavorText);
     _drawPassage(
       canvas,
       text,
       size.y - text.height - 34,
-      verseOpacity * (1 - familyTextOpacity),
+      verseOpacity * (1 - familyTextOpacity * 2),
     );
     text.dispose();
   }
 
-  TextPainter _passage(String value, {bool family = false}) {
+  void _drawFamilyDialogue(Canvas canvas, double opacity) {
+    final box = familyDialogueBounds, area = familyTextArea;
+    canvas.saveLayer(
+      Offset.zero & size.toSize(),
+      Paint()..color = Color.fromRGBO(255, 255, 255, opacity),
+    );
+    _familyPanel.size.setValues(box.width, box.height);
+    canvas.save();
+    canvas.translate(box.left, box.top);
+    _familyPanel.render(canvas);
+    canvas.restore();
+    late TextPainter body;
+    for (double font = size.x < 500 ? 22 : 28; font >= 10; font--) {
+      body = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: TextSpan(
+          text: noahFamilyText,
+          style: TextStyle(
+            fontFamily: 'PixelifySans',
+            fontSize: font,
+            height: 1.12,
+            color: const Color(0xFF302015),
+          ),
+        ),
+      )..layout(maxWidth: area.width);
+      if (body.height <= area.height || font == 10) break;
+      body.dispose();
+    }
+    body.paint(canvas, area.topLeft);
+    body.dispose();
+    void label(String value, double top, double font) {
+      final text = TextPainter(
+        textDirection: TextDirection.ltr,
+        text: TextSpan(
+          text: value,
+          style: TextStyle(
+            fontFamily: 'PixelifySans',
+            fontSize: font,
+            color: const Color(0xFF6B4025),
+          ),
+        ),
+      )..layout(maxWidth: area.width);
+      text.paint(canvas, Offset(area.left, top));
+      text.dispose();
+    }
+
+    label('NOAH AND HIS FAMILY', box.top + 14, 12);
+    label('Genesis 6:9–10', box.bottom - 27, 14);
+    canvas.restore();
+  }
+
+  TextPainter _passage(String value) {
     final text = TextPainter(
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
     );
-    for (double font = size.x < 500 ? 22 : 30; font >= 12; font--) {
-      text.text = TextSpan(
-        text: value,
-        style: TextStyle(
-          fontFamily: 'PixelifySans',
-          fontSize: font,
-          height: 1.2,
-          color: const Color(0xFFFFF1D2),
-        ),
-      );
-      text.layout(maxWidth: math.max(1, math.min(900, size.x - 40)));
-      if (!family || text.height <= size.y * .38) break;
-    }
+    text.text = TextSpan(
+      text: value,
+      style: TextStyle(
+        fontFamily: 'PixelifySans',
+        fontSize: size.x < 500 ? 22 : 30,
+        height: 1.2,
+        color: const Color(0xFFFFF1D2),
+      ),
+    );
+    text.layout(maxWidth: math.max(1, math.min(900, size.x - 40)));
     return text;
   }
 

@@ -352,7 +352,17 @@ void main() {
     tester.view.physicalSize = const Size(1200, 760);
     addTearDown(tester.view.reset);
     final game = OldTestamentGame(chapter: StoryChapter.gathering);
-    await tester.pumpWidget(MaterialApp(home: GameWidget(game: game)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameWidget(
+          game: game,
+          overlayBuilderMap: {
+            OldTestamentGame.boardingVideoOverlay: (_, _) => const SizedBox(),
+            OldTestamentGame.actArkVideoOverlay: (_, _) => const SizedBox(),
+          },
+        ),
+      ),
+    );
     await mountGame(
       tester,
       game,
@@ -386,6 +396,35 @@ void main() {
     game.lifecycleStateChange(AppLifecycleState.resumed);
     game.update(.2);
     expect(scene.model.elapsed, greaterThan(elapsed));
+    for (var i = 0; i < 6000 && !scene.model.complete; i++) {
+      if (scene.model.canChoose) scene.choose(scene.model.correctIndex);
+      game.update(.1);
+    }
+    expect(scene.model.complete, isTrue);
+    for (var i = 0; i < 30; i++) {
+      game.update(.1);
+    }
+    await mountGame(
+      tester,
+      game,
+      () =>
+          game.router.currentRoute.name == 'boarding' &&
+          game.overlays.isActive(OldTestamentGame.boardingVideoOverlay),
+    );
+    expect(game.descendants().whereType<NoahMatchingGame>(), isEmpty);
+    game.finishBoarding();
+    game.finishBoarding();
+    await mountGame(
+      tester,
+      game,
+      () =>
+          game.router.currentRoute.name == 'actArk' &&
+          game.overlays.isActive(OldTestamentGame.actArkVideoOverlay),
+    );
+    expect(
+      game.overlays.isActive(OldTestamentGame.boardingVideoOverlay),
+      isFalse,
+    );
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 200));
     expect(tester.takeException(), isNull);

@@ -8,6 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ui_click_sound.dart';
+
 class Era1Screen extends StatefulWidget {
   const Era1Screen({super.key});
 
@@ -104,7 +106,9 @@ class _Era1ScreenState extends State<Era1Screen> with WidgetsBindingObserver {
                   backgroundColor: const Color(0xB3352631),
                   foregroundColor: const Color(0xFFFFEDCF),
                 ),
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: UiClickSound.wrap(
+                  () => Navigator.of(context).maybePop(),
+                ),
                 icon: const Icon(Icons.arrow_back),
               ),
             ),

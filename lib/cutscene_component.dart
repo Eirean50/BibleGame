@@ -1,4 +1,5 @@
 import 'package:flame/effects.dart';
+import 'package:flutter/painting.dart';
 
 import 'creation_backdrop.dart';
 import 'narrated_scene.dart';
@@ -27,6 +28,7 @@ class CutsceneComponent extends NarratedScene {
     required super.onFinished,
     super.onTextIndexChanged,
     GenesisAudio? audio,
+    this.fadeIn = false,
   }) : audio = audio ?? GenesisAudio(),
        super(
          script: creationScript,
@@ -35,6 +37,30 @@ class CutsceneComponent extends NarratedScene {
        );
 
   final GenesisAudio audio;
+  final bool fadeIn;
+  double _entryElapsed = 0;
+  @override
+  bool get isNarrationVisible => !fadeIn || _entryElapsed >= 1.5;
+  @override
+  bool get canAdvance => isNarrationVisible;
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _entryElapsed += dt;
+  }
+
+  @override
+  void renderTree(Canvas canvas) {
+    super.renderTree(canvas);
+    if (fadeIn && _entryElapsed < 1.5) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, width, height),
+        Paint()
+          ..color = const Color(0xFF000000)
+              .withValues(alpha: 1 - (_entryElapsed / 1.5).clamp(0.0, 1.0)),
+      );
+    }
+  }
 
   @override
   Future<void> onLoad() async {

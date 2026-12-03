@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import 'genesis_music.dart';
 import 'story_dialogue_panel.dart';
 import 'sword_sound.dart';
+import 'ui_click_sound.dart';
 
 const floodScript = [
   'I am going to bring floodwaters on the earth to destroy all life under the heavens, every creature that has the breath of life in it. Everything on earth will perish.',
@@ -352,7 +353,7 @@ class _FloodVideoOverlayState extends State<FloodVideoOverlay>
                             ),
                             const SizedBox(height: 12),
                             FilledButton(
-                              onPressed: _load,
+                              onPressed: UiClickSound.wrap(_load),
                               child: const Text('Subukang muli'),
                             ),
                           ],

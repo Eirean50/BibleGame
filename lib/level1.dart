@@ -9,11 +9,15 @@ import 'package:flutter/services.dart';
 import 'keyed_art.dart';
 import 'battle_loss_screen.dart';
 import 'sword_sound.dart';
+import 'ui_click_sound.dart';
 
 /// Playable angel-led team battle before the Genesis story.
 class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   Level1({
     this.onContinue,
+    this.onVictory,
+    this.bossMode = false,
+    SwordSound? explosionSound,
     SwordSound? swordSound,
     SwordSound? enemySound,
     SwordSound? ambienceSound,
@@ -21,7 +25,14 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     this.reinforcements = 3,
     this.secondWaveSize = 8,
     this.heavenBattleEnabled = true,
-  }) : _swordSound = swordSound ?? SwordSound(),
+  }) : _explosionSound =
+           explosionSound ??
+           SwordSound(
+             asset: 'audio/genesis_explosion.wav',
+             volume: .7,
+             mixWithOthers: true,
+           ),
+       _swordSound = swordSound ?? SwordSound(),
        _enemySound = enemySound ?? SwordSound(),
        _defeatSound =
            defeatSound ?? SwordSound(asset: defeatAudioAsset, volume: 0.85),
@@ -30,6 +41,30 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
            SwordSound(asset: battleAudioAsset, volume: 0.65, loop: true);
 
   final VoidCallback? onContinue;
+  final VoidCallback? onVictory;
+  final bool bossMode;
+  final SwordSound _explosionSound;
+  static const michaelBossHealth = 1000, luciferBossHealth = 1500;
+  static const bossSpawnInterval = 8.0;
+  double _bossSpawnClock = 0;
+  int _bossSpawnCount = 0;
+  double _victoryElapsed = -1;
+  bool _exploded = false;
+  Sprite? _victorySheet, _minionSheet, _minionDamage;
+  final List<Sprite> _victoryFrames = [];
+  double _bossEntry = 0;
+  bool get isCelebrating => _victoryElapsed >= 0;
+  bool get isQuaking =>
+      isCelebrating &&
+      !bossMode &&
+      _inHeaven &&
+      _victoryElapsed >= 2.2 &&
+      _victoryElapsed < 3.2;
+  double get victoryFade => !isCelebrating
+      ? 0
+      : bossMode
+      ? (_victoryElapsed / 1.3).clamp(0.0, 1.0)
+      : ((_victoryElapsed - 3.2) / 1.2).clamp(0.0, 1.0);
   final SwordSound _swordSound;
   final SwordSound _enemySound;
   final SwordSound _ambienceSound;
@@ -61,9 +96,13 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   Iterable<KingdomFighter> get devilTeam => [enemy, ...additionalEnemies];
   Iterable<KingdomFighter> get fighters => [...angelTeam, ...devilTeam];
   bool get battleOver =>
+      isCelebrating ||
       _transitioningToHeaven ||
       player.isDefeated ||
-      (!_wavePending && devilTeam.every((fighter) => fighter.isDefeated));
+      (bossMode
+          ? enemy.isDefeated
+          : (!_wavePending &&
+                devilTeam.every((fighter) => fighter.isDefeated)));
   final _aiCooldowns = <KingdomFighter, double>{};
   final _aiTargets = <KingdomFighter, KingdomFighter>{};
   bool _ambiencePlaying = false;
@@ -73,6 +112,7 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   double ultimateCooldownRemaining = 0;
   bool get canUseUltimate =>
       _ready &&
+      (!bossMode || _bossEntry >= 1.2) &&
       !_leaving &&
       !player.isDefeated &&
       !battleOver &&
@@ -127,10 +167,43 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     player = AngelPlayer(await loadKeyedArt(AngelPlayer.artAsset));
     _allySheet = await loadKeyedArt('angel_avatar.png');
     _allyDamageSprite = await loadKeyedArt('angeldamage.png');
-    enemy = DevilEnemy(
-      await loadKeyedArt('devil.png'),
-      await loadKeyedArt('devildamage.png'),
-    );
+    if (bossMode) {
+      enemy = LuciferEnemy(await loadKeyedArt('lucifer-cutout.png'));
+      player.setHealthLimit(michaelBossHealth);
+      enemy.setHealthLimit(luciferBossHealth);
+      _inHeaven = true;
+      backdrop.sprite = _heavenSprite;
+      _minionSheet = await loadKeyedArt('devil.png');
+      _minionDamage = await loadKeyedArt('devildamage.png');
+    } else {
+      enemy = DevilEnemy(
+        await loadKeyedArt('devil.png'),
+        await loadKeyedArt('devildamage.png'),
+      );
+    }
+    if (onVictory != null && !bossMode) {
+      _victorySheet = await loadKeyedArt('angelwin-cutout.png');
+      // Full raised-sword poses from the supplied victory atlas.
+      for (final crop in const [
+        Rect.fromLTWH(.368, 0, .14, .475),
+        Rect.fromLTWH(.66, .02, .15, .46),
+        Rect.fromLTWH(.20, .48, .145, .475),
+      ]) {
+        _victoryFrames.add(
+          Sprite(
+            _victorySheet!.image,
+            srcPosition: Vector2(
+              crop.left * _victorySheet!.image.width,
+              crop.top * _victorySheet!.image.height,
+            ),
+            srcSize: Vector2(
+              crop.width * _victorySheet!.image.width,
+              crop.height * _victorySheet!.image.height,
+            ),
+          ),
+        );
+      }
+    }
     _devilLaughSheet = await loadKeyedArt('devil_laugh.png');
     _devilLaughFrames = [
       for (final crop in const [
@@ -239,13 +312,16 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
       player,
       enemy,
       for (final fighter in angelTeam)
-        FighterHealthBar(
-          fighter,
-          const Color(0xFF72E6A1),
-          isPlayer: identical(fighter, player),
-        ),
+        if (!bossMode || !identical(fighter, player))
+          FighterHealthBar(
+            fighter,
+            const Color(0xFF72E6A1),
+            isPlayer: identical(fighter, player),
+          ),
       for (final fighter in devilTeam)
-        FighterHealthBar(fighter, const Color(0xFFF16D76)),
+        if (!bossMode || !identical(fighter, enemy))
+          FighterHealthBar(fighter, const Color(0xFFF16D76)),
+      if (bossMode) BossHealthHud(this),
       joystick,
       attackButton,
       ultimateButton,
@@ -354,8 +430,10 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   }
 
   void attack() {
+    if (bossMode && _bossEntry < 1.2) return;
     if (!_ready ||
         _leaving ||
+        isCelebrating ||
         _transitioningToHeaven ||
         player.isDefeated ||
         !player.startAttack()) {
@@ -387,6 +465,7 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   void continueToGenesis() {
     if (!_ready ||
         _leaving ||
+        isCelebrating ||
         _transitioningToHeaven ||
         player.isDefeated ||
         onContinue == null) {
@@ -401,11 +480,20 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   void update(double dt) {
     super.update(dt);
     if (!_ready || _leaving) return;
+    if (bossMode && _bossEntry < 1.2) {
+      _bossEntry += dt;
+      return;
+    }
+    if (isCelebrating) {
+      _updateVictory(dt);
+      return;
+    }
     if (_transitioningToHeaven) {
       _updateHeavenTransition(dt);
       return;
     }
-    if (!player.isDefeated &&
+    if (!bossMode &&
+        !player.isDefeated &&
         _wavePending &&
         devilTeam.every((fighter) => fighter.isDefeated)) {
       _spawnSecondWave();
@@ -431,6 +519,9 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
             onRevealed: () => lossRetry.enabled = true,
           )..resize(size);
           add(lossScreen!);
+        } else if (onVictory != null || bossMode) {
+          _beginVictory();
+          return;
         } else if (heavenBattleEnabled && !_inHeaven) {
           _beginHeavenTransition();
           return;
@@ -471,6 +562,13 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
       _keepPlayerOnScreen();
     }
     if (!battleOver) {
+      if (bossMode) {
+        _bossSpawnClock += math.min(dt, .25);
+        if (_bossSpawnClock >= bossSpawnInterval) {
+          _bossSpawnClock = 0;
+          _spawnBossSupport();
+        }
+      }
       for (final fighter in [...allies, ...devilTeam]) {
         _updateAi(fighter, dt);
       }
@@ -497,8 +595,137 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     _aiCooldowns[fighter] = 0.8;
     fighter.onStrike = () {
       final target = _aiTargets[fighter];
-      if (target != null) _strike(fighter, target, fighter.isDevil ? 10 : 12);
+      if (target != null) {
+        _strike(
+          fighter,
+          target,
+          bossMode && identical(fighter, enemy)
+              ? 18
+              : fighter.isDevil
+              ? 10
+              : 12,
+        );
+      }
     };
+  }
+
+  void _beginVictory() {
+    stopMovement(keepBattleAudio: true);
+    player.cancelUltimate();
+    _victoryElapsed = 0;
+    attackButton.enabled = false;
+    ultimateButton.enabled = false;
+    continueButton.enabled = false;
+    _hint.text = bossMode ? 'Lucifer has fallen.' : 'Victory of the angels!';
+    for (final fighter in angelTeam) {
+      if (!fighter.isDefeated && _victoryFrames.isNotEmpty) {
+        fighter.victoryFrames = _victoryFrames;
+      }
+    }
+  }
+
+  void _updateVictory(double dt) {
+    _victoryElapsed += dt;
+    if (!bossMode && !_inHeaven && heavenBattleEnabled) {
+      if (_victoryElapsed >= 2.2) {
+        _victoryElapsed = -1;
+        _beginHeavenTransition();
+      }
+      return;
+    }
+    if (!bossMode && _victoryElapsed >= 2.2 && !_exploded) {
+      _exploded = true;
+      unawaited(_explosionSound.play());
+    }
+    unawaited(_ambienceSound.setGain(1 - victoryFade));
+    if (_victoryElapsed >= (bossMode ? 1.3 : 4.4)) {
+      _leaving = true;
+      stopMovement();
+      onVictory?.call();
+    }
+  }
+
+  @override
+  void renderTree(Canvas canvas) {
+    canvas.save();
+    if (isQuaking) {
+      final strength = 7 * (3.2 - _victoryElapsed);
+      canvas.translate(
+        math.sin(_victoryElapsed * 91) * strength,
+        math.cos(_victoryElapsed * 73) * strength,
+      );
+    }
+    super.renderTree(canvas);
+    canvas.restore();
+    final fade = math.max(
+      victoryFade,
+      bossMode ? (1 - _bossEntry / 1.2).clamp(0.0, 1.0) : 0.0,
+    );
+    if (fade > 0) {
+      canvas.drawRect(
+        size.toRect(),
+        Paint()..color = Colors.black.withValues(alpha: fade),
+      );
+    }
+  }
+
+  void _spawnBossSupport() {
+    // Retire defeated reinforcements before adding new ones, keeping long
+    // fights bounded in both live units and retained image handles.
+    for (final fighter in [..._waveAllies, ..._waveEnemies]) {
+      if (!fighter.isDefeated) continue;
+      for (final bar
+          in _waveHealthBars
+              .where((b) => identical(b.fighter, fighter))
+              .toList()) {
+        bar.removeFromParent();
+        _waveHealthBars.remove(bar);
+      }
+      allies.remove(fighter);
+      additionalEnemies.remove(fighter);
+      _waveAllies.remove(fighter);
+      _waveEnemies.remove(fighter);
+      _aiCooldowns.remove(fighter);
+      _aiTargets.remove(fighter);
+      _aiTargets.removeWhere((_, target) => identical(target, fighter));
+      _enteringEnemies.remove(fighter);
+      fighter.removeFromParent();
+    }
+    _bossSpawnCount++;
+    for (final devil in [false, true]) {
+      final team = devil ? additionalEnemies : allies;
+      if (team.where((f) => !f.isDefeated).length >= 4) continue;
+      final KingdomFighter fighter = devil
+          ? DevilEnemy(
+              Sprite(_minionSheet!.image.clone()),
+              Sprite(_minionDamage!.image.clone()),
+            )
+          : KingdomFighter(
+              Sprite(_allySheet.image.clone()),
+              Sprite(_allyDamageSprite.image.clone()),
+              isDevil: false,
+            );
+      fighter.size.setFrom(player.size);
+      fighter.position.setValues(
+        devil ? size.x - fighter.width / 2 - 8 : fighter.width / 2 + 8,
+        size.y * (.25 + (_bossSpawnCount % 3) * .23),
+      );
+      fighter.scale.x = devil ? -1 : 1;
+      if (fighter is DevilEnemy) {
+        additionalEnemies.add(fighter);
+        _waveEnemies.add(fighter);
+      } else {
+        allies.add(fighter);
+        _waveAllies.add(fighter);
+      }
+      _configureAi(fighter);
+      final bar = FighterHealthBar(
+        fighter,
+        devil ? const Color(0xFFF16D76) : const Color(0xFF72E6A1),
+      );
+      _waveHealthBars.add(bar);
+      addAll([fighter, bar]);
+    }
   }
 
   void _spawnSecondWave() {
@@ -569,6 +796,12 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     _transitionVeil = null;
     _transitioningToHeaven = false;
     _transitionElapsed = 0;
+    _victoryElapsed = -1;
+    _exploded = false;
+    _bossSpawnClock = 0;
+    _bossSpawnCount = 0;
+    unawaited(_explosionSound.stop());
+    unawaited(_ambienceSound.setGain(1));
     attackButton.enabled = true;
     continueButton.enabled = true;
     _resetBattle();
@@ -619,6 +852,8 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
   }
 
   void _resetBattle({bool keepBattleAudio = false}) {
+    _hint.text =
+        'Galaw: joystick / WASD  |  Attack: Space  |  Ulti: Q (heal + attack)';
     stopMovement(keepBattleAudio: keepBattleAudio);
     lossScreen?.removeFromParent();
     lossScreen = null;
@@ -642,6 +877,8 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     _enteringEnemies.clear();
     _secondWaveSpawned = false;
     for (final fighter in fighters) {
+      fighter.victoryFrames = null;
+      fighter.arrivalOpacity = 1;
       fighter.restoreHealth();
     }
     _aiTargets.clear();
@@ -716,7 +953,9 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     _aiTargets[fighter] = target;
     final delta = target.position - fighter.position;
     // The isolated practice duel retains its guard distance.
-    if (reinforcements == 0 && delta.length > player.height * 2) return;
+    if (!bossMode && reinforcements == 0 && delta.length > player.height * 2) {
+      return;
+    }
     if (delta.x.abs() > 1) fighter.scale.x = delta.x < 0 ? -1 : 1;
     final stopDistance = (fighter.height + target.height) * 0.31;
     if (delta.length > stopDistance || delta.y.abs() > fighter.height * 0.35) {
@@ -788,6 +1027,7 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
     unawaited(_swordSound.stop());
     unawaited(_enemySound.stop());
     unawaited(_defeatSound.stop());
+    unawaited(_explosionSound.stop());
     if (!keepBattleAudio) {
       _ambiencePlaying = false;
       unawaited(_ambienceSound.stop());
@@ -801,11 +1041,15 @@ class Level1 extends PositionComponent with KeyboardHandler, TapCallbacks {
       _devilLaughSheet.image.dispose();
       _allySheet.image.dispose();
       _allyDamageSprite.image.dispose();
+      _victorySheet?.image.dispose();
+      _minionSheet?.image.dispose();
+      _minionDamage?.image.dispose();
     }
     super.onRemove();
   }
 
   void disposeAudio() {
+    unawaited(_explosionSound.dispose());
     unawaited(_swordSound.dispose());
     unawaited(_enemySound.dispose());
     unawaited(_defeatSound.dispose());
@@ -905,30 +1149,33 @@ class AngelPlayer extends KingdomFighter {
   }
 
   @override
-  Sprite get currentSprite => isDefeated
-      ? (isHurt ? damageSprite : _michaelFallen)
-      : isUltimateActive
-      ? _ultimateFrames[_ultimateElapsed < 0.3
-            ? 0
-            : _ultimateElapsed < 0.65
-            ? 1
-            : 2]
-      : isHurt
-      ? damageSprite
-      : isAttacking
-      ? _michaelAttacks[attackProgress < 0.22
-            ? 0
-            : attackProgress < 0.58
-            ? 1
-            : 2]
-      : isMoving
-      ? _michaelMoving
-      : _michaelIdle;
+  Sprite get currentSprite =>
+      victorySprite ??
+      (isDefeated
+          ? (isHurt ? damageSprite : _michaelFallen)
+          : isUltimateActive
+          ? _ultimateFrames[_ultimateElapsed < 0.3
+                ? 0
+                : _ultimateElapsed < 0.65
+                ? 1
+                : 2]
+          : isHurt
+          ? damageSprite
+          : isAttacking
+          ? _michaelAttacks[attackProgress < 0.22
+                ? 0
+                : attackProgress < 0.58
+                ? 1
+                : 2]
+          : isMoving
+          ? _michaelMoving
+          : _michaelIdle);
 
   // Keep a consistent source-pixel scale for raised swords and taller effects.
   @override
-  double get spriteHeightMultiplier =>
-      currentSprite.srcSize.y / _michaelIdle.srcSize.y;
+  double get spriteHeightMultiplier => victorySprite != null
+      ? 1.25
+      : currentSprite.srcSize.y / _michaelIdle.srcSize.y;
   @override
   bool get rotateWhenDefeated => false;
 
@@ -1029,6 +1276,104 @@ class DevilEnemy extends KingdomFighter {
   }
 }
 
+class LuciferEnemy extends DevilEnemy {
+  LuciferEnemy(Sprite sheet)
+    : super(
+        sheet,
+        _crop(
+          Sprite(sheet.image.clone()),
+          const Rect.fromLTWH(480, 450, 205, 280),
+        ),
+      ) {
+    idle = _crop(sheet, const Rect.fromLTWH(15, 35, 255, 295));
+    moving = _crop(sheet, const Rect.fromLTWH(280, 110, 200, 215));
+    attacks = [
+      _crop(sheet, const Rect.fromLTWH(720, 30, 170, 310)),
+      _crop(sheet, const Rect.fromLTWH(925, 30, 205, 315)),
+    ];
+    fallen = _crop(sheet, const Rect.fromLTWH(940, 485, 190, 245));
+  }
+  late final Sprite idle, moving, fallen;
+  late final List<Sprite> attacks;
+  static Sprite _crop(Sprite sheet, Rect r) => Sprite(
+    sheet.image,
+    srcPosition: Vector2(
+      r.left / 1376 * sheet.image.width,
+      r.top / 768 * sheet.image.height,
+    ),
+    srcSize: Vector2(
+      r.width / 1376 * sheet.image.width,
+      r.height / 768 * sheet.image.height,
+    ),
+  );
+  @override
+  Sprite get currentSprite => isDefeated
+      ? fallen
+      : isHurt
+      ? damageSprite
+      : isAttacking
+      ? attacks[attackProgress < .42 ? 0 : 1]
+      : isMoving
+      ? moving
+      : idle;
+  @override
+  bool get rotateWhenDefeated => false;
+}
+
+class BossHealthHud extends Component {
+  BossHealthHud(this.level) : super(priority: 10000);
+  final Level1 level;
+  @override
+  void render(Canvas canvas) {
+    final stacked = level.width < 600;
+    final barWidth = stacked ? level.width - 120 : (level.width - 152) / 2;
+    void draw(
+      KingdomFighter fighter,
+      String name,
+      double x,
+      double y,
+      Color color,
+    ) {
+      final rect = Rect.fromLTWH(x, y + 20, barWidth, 18);
+      canvas.drawRect(
+        rect.inflate(3),
+        Paint()..color = const Color(0xFFEDCD88),
+      );
+      canvas.drawRect(rect, Paint()..color = const Color(0xFF281F2D));
+      canvas.drawRect(
+        Rect.fromLTWH(
+          rect.left,
+          rect.top,
+          rect.width * fighter.healthFraction,
+          rect.height,
+        ),
+        Paint()..color = color,
+      );
+      TextPaint(
+        style: const TextStyle(
+          fontFamily: 'PixelifySans',
+          fontSize: 15,
+          color: Colors.white,
+          shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+        ),
+      ).render(
+        canvas,
+        '$name  ${fighter.health}/${fighter.healthLimit}',
+        Vector2(x, y),
+      );
+    }
+
+    draw(level.player, 'ST. MICHAEL', 60, 12, const Color(0xFF62DDB0));
+    draw(
+      level.enemy,
+      'LUCIFER',
+      stacked ? 60 : level.width / 2 + 16,
+      stacked ? 62 : 12,
+      const Color(0xFFDF5366),
+    );
+  }
+}
+
 class KingdomFighter extends PositionComponent {
   KingdomFighter(this._sheet, this.damageSprite, {required this.isDevil})
     : super(anchor: Anchor.center) {
@@ -1067,9 +1412,19 @@ class KingdomFighter extends PositionComponent {
   VoidCallback? onAttack;
   VoidCallback? onStrike;
   static const maxHealth = 100;
+  int healthLimit = maxHealth;
+  void setHealthLimit(int value) {
+    healthLimit = value;
+    restoreHealth();
+  }
+
+  List<Sprite>? victoryFrames;
+  Sprite? get victorySprite => !isDefeated && victoryFrames != null
+      ? victoryFrames![(_elapsed / .3).floor() % victoryFrames!.length]
+      : null;
   int _health = maxHealth;
   int get health => _health;
-  double get healthFraction => _health / maxHealth;
+  double get healthFraction => _health / healthLimit;
   bool get isDefeated => _health == 0;
   double _hurtTime = 0;
   bool get isHurt => _hurtTime > 0;
@@ -1105,7 +1460,7 @@ class KingdomFighter extends PositionComponent {
   }
 
   void restoreHealth() {
-    _health = maxHealth;
+    _health = healthLimit;
     _hurtTime = 0;
     isMoving = false;
     cancelAttack();
@@ -1113,7 +1468,7 @@ class KingdomFighter extends PositionComponent {
 
   void heal(int amount) {
     if (isDefeated || amount <= 0) return;
-    _health = math.min(maxHealth, _health + amount);
+    _health = math.min(healthLimit, _health + amount);
     _hurtTime = 0;
   }
 
@@ -1129,17 +1484,19 @@ class KingdomFighter extends PositionComponent {
     }
   }
 
-  Sprite get currentSprite => isHurt
-      ? damageSprite
-      : isAttacking
-      ? _attackFrames[attackProgress < 0.22
-            ? 0
-            : attackProgress < 0.58
-            ? 1
-            : 2]
-      : isMoving
-      ? _moving
-      : _idle;
+  Sprite get currentSprite =>
+      victorySprite ??
+      (isHurt
+          ? damageSprite
+          : isAttacking
+          ? _attackFrames[attackProgress < 0.22
+                ? 0
+                : attackProgress < 0.58
+                ? 1
+                : 2]
+          : isMoving
+          ? _moving
+          : _idle);
 
   double get spriteHeightMultiplier => isAttacking && !isDevil ? 520 / 395 : 1;
   bool get rotateWhenDefeated => true;
@@ -1417,6 +1774,9 @@ class KingdomButton extends PositionComponent with TapCallbacks {
 
   @override
   void onTapUp(TapUpEvent event) {
-    if (enabled) onPressed();
+    if (enabled) {
+      UiClickSound.play();
+      onPressed();
+    }
   }
 }

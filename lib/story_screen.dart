@@ -9,6 +9,10 @@ import 'old_testament_game.dart';
 import 'war_video_overlay.dart';
 import 'story_chapter.dart';
 import 'flood_video_overlay.dart';
+import 'ui_click_sound.dart';
+import 'boarding_video_overlay.dart';
+import 'actark_video_overlay.dart';
+import 'prologue_cinematics.dart';
 
 class StoryScreen extends StatefulWidget {
   const StoryScreen({super.key, this.chapter});
@@ -49,6 +53,8 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
           'flood',
           'gathering',
           'noahMatching',
+          'boarding',
+          'actArk',
         ].contains(_game.router.currentRoute.name)) {
       _replay();
     }
@@ -112,6 +118,30 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                 key: ObjectKey(_game),
                 game: _game,
                 overlayBuilderMap: {
+                  OldTestamentGame.faceoffOverlay: (context, game) =>
+                      PrologueMovie(
+                        key: ObjectKey(game),
+                        name: 'faceoff',
+                        onFinished: game.finishFaceoff,
+                      ),
+                  OldTestamentGame.luciferFallOverlay: (context, game) =>
+                      PrologueMovie(
+                        key: ObjectKey(game),
+                        name: 'luciferfall',
+                        onFinished: game.finishLuciferFall,
+                      ),
+                  OldTestamentGame.hellOverlay: (context, game) =>
+                      HellSceneOverlay(
+                        key: ObjectKey(game),
+                        onFinished: game.finishHell,
+                      ),
+                  OldTestamentGame.boardingVideoOverlay: (context, game) =>
+                      BoardingVideoOverlay(
+                        key: ObjectKey(game),
+                        onFinished: game.finishBoarding,
+                      ),
+                  OldTestamentGame.actArkVideoOverlay: (context, game) =>
+                      ActArkVideoOverlay(key: ObjectKey(game)),
                   OldTestamentGame.floodVideoOverlay: (context, game) =>
                       FloodVideoOverlay(
                         key: ObjectKey(game),
@@ -155,7 +185,7 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                   backgroundColor: const Color(0xB3352631),
                   foregroundColor: const Color(0xFFFFEDCF),
                 ),
-                onPressed: _replay,
+                onPressed: UiClickSound.wrap(_replay),
                 icon: const Icon(Icons.replay),
               ),
             ),
@@ -171,7 +201,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                   backgroundColor: const Color(0xB3352631),
                   foregroundColor: const Color(0xFFFFEDCF),
                 ),
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: UiClickSound.wrap(
+                  () => Navigator.of(context).maybePop(),
+                ),
                 icon: const Icon(Icons.arrow_back),
               ),
             ),

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itlective/village_scene.dart';
 import 'package:itlective/noah_calling.dart';
+import 'package:itlective/ui_click_sound.dart';
 
 // Story/gameplay now starts ambient audio on entry. Widget tests have no native
 // audio host, so emulate preparation and seeking while using the real assets.
@@ -15,7 +16,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   final font = FontLoader('PixelifySans')
     ..addFont(rootBundle.load('assets/fonts/PixelifySans.ttf'));
   await font.load();
-  setUp(() {
+  setUp(() async {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final channels = <MethodChannel>[];
@@ -54,9 +55,13 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
       }
       return null;
     });
+    // Initialize platform streams outside the widget test's fake async zone.
+    await AudioPlayer.global.ensureInitialized();
     final previous = AudioCache.instance;
     AudioCache.instance = AudioCache();
     for (final name in [
+      'ui_click.wav',
+      'menu_music.wav',
       'sword_attack.wav',
       'gathering_wrong_pair.wav',
       'sword_slash.wav',
@@ -90,7 +95,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
           ? Uri.parse('assets/assets/$asset')
           : File('assets/$asset').absolute.uri;
     }
-    addTearDown(() {
+    addTearDown(() async {
+      unawaited(UiClickSound.dispose());
       AudioCache.instance = previous;
       for (final channel in channels) {
         messenger.setMockMethodCallHandler(channel, null);

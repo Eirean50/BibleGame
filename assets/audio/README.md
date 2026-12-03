@@ -126,6 +126,41 @@ then `dart tool/mix_attack_sound.dart`. The intermediate voice file is in `build
 
 # Gathering pairing feedback
 
+`assets/images/prepared/actark.mp4`: user-supplied ark-in-the-storm video.
+After boarding finishes and Genesis 7:1 has been revealed, the boarding scene
+holds for two seconds and fades to this looping movie with its original audio.
+Genesis 7:17–24 appears in eight unnumbered dialogue pages; click/tap or
+Space/Enter/Right reveals/advances text without restarting the video. The last
+verse remains visible while the movie continues looping. Backgrounding pauses
+the video and text; returning resumes the same page.
+
+`assets/images/prepared/boardark-enhanced.mp4`: boarding cutscene derived from
+the supplied `boardark.mp4`. Two-pass loudness normalization targets -16 LUFS
+with peak limiting; measured encoded output is -15.92 LUFS / -1.44 dBTP.
+The original stereo audio is retained and normalized, with no added score.
+The H.264 video stream is copied unchanged (verified by matching SHA-256).
+Rebuild with `tool/enhance_boardark_audio.ps1 -FfmpegPath <ffmpeg.exe>`.
+
+`ui_click.wav`: original 110 ms ascending two-note button blip, generated with
+`dart tool/generate_ui_click.dart`. Plays once per enabled button activation at
+45% volume, including menu, Almanac, story/video controls and game HUD buttons.
+Three reusable voices support fast clicks; it mixes with music. Web playback
+uses HTML audio directly in the gesture. Button actions never await audio.
+
+`menu_music.wav`: original 16-bar, 108 BPM major-key title theme, with a repeating
+plucked melody, chimes, bass and light synthesized percussion. Loop duration is
+about 35.56 seconds; note tails wrap across the loop boundary. Rebuild with
+`dart tool/generate_menu_music.dart`. Plays at 38% volume in the menu and Almanac,
+pauses before story/chapter navigation and while backgrounded, and resumes on
+return. The menu speaker button toggles music for the current menu session.
+On browsers that block autoplay, the first menu interaction retries playback.
+Web playback uses a plain HTML audio element, with play called directly during
+the gesture. Stop/navigation never await an autoplay promise or AudioContext.
+Browser regression check: compile `tool/menu_music_web_check.dart` to
+`build/menu_music_web_check.js` with `dart compile js`, then run
+`node tool/check_menu_music_web.cjs` (requires Chrome). This checks actual WAV
+playback after blocked/pending autoplay, pause, resume, and disposal.
+
 `gathering_wrong_pair.wav` is an original synthesized 0.22-second descending buzz.
 Regenerate with `dart tool/generate_pairing_audio.dart`. It mixes with the existing
 hopeful soundtrack and stops when gameplay is paused or the scene is removed.

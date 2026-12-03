@@ -1,11 +1,38 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'main_menu_screen.dart';
+import 'ui_click_sound.dart';
 
 void main() => runApp(const OldTestamentApp());
 
-class OldTestamentApp extends StatelessWidget {
+class OldTestamentApp extends StatefulWidget {
   const OldTestamentApp({super.key});
+
+  @override
+  State<OldTestamentApp> createState() => _OldTestamentAppState();
+}
+
+class _OldTestamentAppState extends State<OldTestamentApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) unawaited(UiClickSound.stop());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(UiClickSound.dispose());
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
