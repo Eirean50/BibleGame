@@ -174,6 +174,36 @@ void main() {
       ending.advance();
       expect(villageTransitions, 0);
       game.update(3);
+      expect(ending.canEnterVillage, isFalse);
+      expect(ending.noah.familyOpacity, 0);
+      game.update(2);
+      expect(ending.noah.familyTextOpacity, 1);
+      expect(ending.noah.familyOpacity, 0);
+      expect(noahFamilyText, contains('Shem, Ham and Japheth.'));
+      await capturePreview(tester, game, key, 'genesis-noah-family-text');
+      game.update(3);
+      expect(ending.noah.familyOpacity, closeTo(.5, .01));
+      await capturePreview(tester, game, key, 'genesis-noah-family-fade');
+      game.update(2);
+      expect(ending.noah.familyOpacity, 1);
+      for (final size in [
+        const Size(960, 540),
+        const Size(320, 568),
+        const Size(568, 320),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        await capturePreview(
+          tester,
+          game,
+          key,
+          'genesis-noah-family-${size.width.toInt()}',
+        );
+      }
+      expect(ending.canEnterVillage, isFalse);
+      ending.advance();
+      expect(villageTransitions, 0);
+      game.update(7);
       expect(ending.canEnterVillage, isTrue);
       ending.advance();
       ending.advance();

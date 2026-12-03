@@ -12,7 +12,6 @@ import 'genesis_audio.dart';
 import 'genesis_music.dart';
 import 'village_scene.dart';
 import 'noah_calling.dart';
-import 'ark_building.dart';
 import 'story_chapter.dart';
 import 'noah_music.dart';
 import 'sword_sound.dart';
@@ -83,6 +82,7 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
       'prepared/giraffe-clean.png',
       'prepared/sheep-walk.png',
       'prepared/noahstatic-clean.png',
+      'prepared/shehampeth-clean.png',
       'prepared/ark-clean.png',
       'prepared/build-noah-clean.png',
       'prepared/walkingnoah-clean.png',
@@ -169,18 +169,11 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
         'noahCalling': Route(
           () => NoahCalling(
             music: noahMusic,
-            onContinue: () => router.pushReplacementNamed('arkBuilding'),
+            onPrepareNext: () => overlays.add(floodVideoOverlay),
+            onContinue: () => router.pushReplacementNamed('flood'),
           ),
           maintainState: false,
         ),
-        'arkBuilding': Route(() {
-          noahMusic.start();
-          return ArkBuilding(
-            onPrepareNext: () => overlays.add(floodVideoOverlay),
-            onDepartureFade: (opacity) => noahMusic.setGain(1.0 - opacity),
-            onContinue: () => router.pushReplacementNamed('flood'),
-          );
-        }, maintainState: false),
         'flood': Route(() {
           noahMusic.stop();
           genesisMusic.fadeOut();
@@ -221,9 +214,6 @@ class OldTestamentGame extends FlameGame with HasKeyboardHandlerComponents {
     }
     for (final scene in descendants().whereType<GatheringGame>()) {
       scene.disposeScene();
-    }
-    for (final scene in descendants().whereType<ArkBuilding>()) {
-      scene.backdrop.disposeArt();
     }
     for (final scene in descendants().whereType<NoahCalling>()) {
       scene.disposeScene();

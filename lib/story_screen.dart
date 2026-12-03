@@ -45,7 +45,7 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
           'noah',
           'village',
           'noahCalling',
-          'arkBuilding',
+          'arkBuilding', // Refresh sessions still showing the removed cutscene.
           'flood',
           'gathering',
           'noahMatching',

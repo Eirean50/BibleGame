@@ -261,6 +261,9 @@ void main() {
     game.update(7);
     expect(ending.noah.houseOpacity, 1);
     game.update(3);
+    expect(ending.canEnterVillage, isFalse);
+    game.update(14);
+    expect(ending.noah.familyOpacity, 1);
     expect(ending.canEnterVillage, isTrue);
     ending.advance();
     ending.advance();
@@ -310,48 +313,28 @@ void main() {
     expect(choir.plays, 1);
     game.update(8);
     expect(choir.plays, 1);
-    if (noah.isTyping) noah.advance();
-    noah.advance();
-    noah.advance();
-    await tester.runAsync(() async {
-      for (var i = 0; i < 300; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-        game.update(.01);
-        await tester.pump();
-        if (game.descendants().whereType<ArkBuilding>().any(
-          (s) => s.isMounted,
-        )) {
-          break;
-        }
-      }
-    });
-    expect(game.router.currentRoute.name, 'arkBuilding');
-    expect(game.router.stack, hasLength(1));
-    expect(
-      game.descendants().whereType<ArkBuilding>().single.isMounted,
-      isTrue,
-    );
-    final ark = game.descendants().whereType<ArkBuilding>().single;
-    // The scene handoff keeps the same live player and playback position.
-    expect(choir.plays, 1);
-    expect(choir.stops, 0);
-    expect(choir.disposals, 0);
     game.lifecycleStateChange(AppLifecycleState.paused);
     game.lifecycleStateChange(AppLifecycleState.paused);
     expect(choir.stops, 1);
     game.lifecycleStateChange(AppLifecycleState.resumed);
     game.lifecycleStateChange(AppLifecycleState.resumed);
     expect(choir.plays, 2);
-    for (var i = 0; i < arkInstructions.length; i++) {
-      if (ark.isTyping) ark.advance();
-      ark.advance();
-    }
-    game.update(ArkBuildingBackdrop.constructionDuration);
-    game.update(ArkBuilding.departureHold + ArkBuilding.departureFade);
+    if (noah.isTyping) noah.advance();
+    noah.advance();
+    noah.advance();
+    expect(game.overlays.isActive(OldTestamentGame.floodVideoOverlay), isTrue);
+    expect(game.floodPlaybackRequested.value, isFalse);
+    expect(game.router.currentRoute.name, 'noahCalling');
+    game.update(NoahCalling.departureDuration / 2);
+    expect(noah.departureOpacity, closeTo(.5, .01));
+    expect(game.router.currentRoute.name, 'noahCalling');
+    game.update(NoahCalling.departureDuration / 2);
     for (var i = 0; i < 10; i++) {
       await tester.pump();
       game.update(.01);
     }
+    expect(game.descendants().whereType<ArkBuilding>(), isEmpty);
+    expect(game.floodPlaybackRequested.value, isTrue);
     expect(game.router.currentRoute.name, 'flood');
     expect(choir.stops, 2);
     game.lifecycleStateChange(AppLifecycleState.paused);

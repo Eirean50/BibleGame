@@ -1,0 +1,4 @@
+Built-in imagegen edit of assets/images/prepared/shehampeth.png.
+Output: assets/images/prepared/shehampeth-clean.png
+
+Edit target: the supplied shehampeth.png game asset. Remove ONLY the baked black-and-gray checkerboard background, making it genuinely transparent alpha. Preserve all four full-body pixel-art men exactly: same faces, poses, robes, colors, outlines, staff, feet, horizontal spacing and order. Noah is the second man. Do not redraw, add, remove, crop or rearrange characters. Keep full bodies and staff, with small transparent padding. No ground, scenery, checkerboard, text or shadow background. Production transparent pixel-art character group cutout.

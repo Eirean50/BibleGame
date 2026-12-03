@@ -126,68 +126,87 @@ void main() {
     advanceWood(m, .6);
     expect(m.inventory, 1);
   });
-  test('Clicking the Ark spends wood immediately before bridge repair, away from the worksite', () {
+  test('The last two left-bank wood are reserved for bridge repair', () {
     final m = GatheringModel();
+    expect(m.remainingLeftWood, 4);
     expect(m.interact(3.2, 2.5), isFalse);
-    expect(m.phase, GatheringPhase.idle);
-    expect(m.inventory, 0);
-    for (final pile in m.wood.take(4)) {
+    for (final pile in m.wood.take(2)) {
       chopWood(m, pile);
       expect(m.interact(3.2, 2.5), isTrue);
       expect(m.inventory, 0);
       expect(m.phase, GatheringPhase.building);
       expect(m.interact(3.2, 2.5), isFalse);
-      advanceWood(m, 1.5);
-      expect(m.buildProgress, closeTo((m.arkWood - .5) / 8, .003));
-      advanceWood(m, 1.6);
+      advanceWood(m, 3.1);
     }
-    expect(m.bridgeRepaired, isFalse);
-    expect(m.buildProgress, .5);
-    // Building first must not strand the player without bridge repair timber.
-    final reachable = m.wood
-        .where(
-          (w) =>
-              w.state == WoodState.available &&
-              m.findPath(m.cell, w.cell) != null,
-        )
-        .toList();
-    expect(reachable.length, greaterThanOrEqualTo(6));
-    for (final pile in reachable.take(2)) {
+    expect(m.buildProgress, .25);
+    expect(m.remainingLeftWood, 2);
+    expect(m.interact(3.2, 2.5), isFalse);
+    expect(m.message, 'Repair the bridge first!');
+    for (final pile in m.wood.skip(2).take(2)) {
       chopWood(m, pile);
+      expect(m.interact(3.2, 2.5), isFalse);
+      expect(m.message, 'Repair the bridge first!');
     }
+    expect(m.inventory, 2);
+    expect(m.remainingLeftWood, 0);
+    expect(m.buildProgress, .25);
     walkWood(m, (7, 6));
     m.interact(8.5, 6.5);
+    expect(m.inventory, 0);
     advanceWood(m, 2.1);
     expect(m.bridgeRepaired, isTrue);
+    for (final pile in m.wood.skip(4)) {
+      chopWood(m, pile);
+      expect(m.interact(3.2, 2.5), isTrue);
+      advanceWood(m, 3.1);
+    }
+    expect(m.won, isTrue);
+    expect(m.buildProgress, 1);
+  });
+  test('A full bag leaves wood available until Noah spends a load', () {
+    final m = GatheringModel();
+    repairWoodBridge(m);
+    final available = m.wood
+        .where((w) => w.state == WoodState.available)
+        .toList();
+    for (final pile in available.take(GatheringModel.carryCapacity)) {
+      chopWood(m, pile);
+    }
+    expect(m.inventory, GatheringModel.carryCapacity);
+    final next = available[GatheringModel.carryCapacity];
+    chopWood(m, next);
+    expect(m.inventory, GatheringModel.carryCapacity);
+    expect(next.state, WoodState.available);
+    expect(m.message, contains('Bag full!'));
+    m.interact(3.2, 2.5);
+    expect(m.inventory, GatheringModel.carryCapacity - 1);
+    advanceWood(m, 3.1);
+    chopWood(m, next);
+    expect(next.state, WoodState.collected);
+    expect(m.inventory, GatheringModel.carryCapacity);
+  });
+  test('Eight wood finish all Ark stages gradually after bridge repair', () {
+    final m = GatheringModel();
+    repairWoodBridge(m);
+    var stage = 0;
+    for (final pile
+        in m.wood.where((w) => w.state == WoodState.available).toList()) {
+      chopWood(m, pile);
+      expect(m.inventory, 1);
+      m.interact(3.2, 2.5);
+      stage++;
+      expect(m.inventory, 0);
+      expect(m.interact(3.2, 2.5), isFalse);
+      advanceWood(m, 1.5);
+      expect(m.buildProgress, closeTo((stage - .5) / 8, .003));
+      expect(m.won, isFalse);
+      advanceWood(m, 1.6);
+      expect(m.buildProgress, stage / 8);
+    }
+    expect(m.won, isTrue);
+    expect(m.collectedCount, m.totalWood);
     expect(m.inventory, 0);
   });
-  test(
-    'Eight wood finish all Ark stages gradually after repairing the bridge',
-    () {
-      final m = GatheringModel();
-      repairWoodBridge(m);
-      for (final pile
-          in m.wood.where((w) => w.state == WoodState.available).toList()) {
-        chopWood(m, pile);
-      }
-      final availableWood = m.totalWood - GatheringModel.bridgeCost;
-      expect(m.inventory, availableWood);
-      expect(m.collectedCount, m.totalWood);
-      walkWood(m, GatheringModel.worksite);
-      for (var stage = 1; stage <= 8; stage++) {
-        m.interact(6.5, 5.5);
-        expect(m.inventory, availableWood - stage);
-        expect(m.interact(6.5, 5.5), isFalse);
-        advanceWood(m, 1.5);
-        expect(m.buildProgress, closeTo((stage - .5) / 8, .003));
-        expect(m.won, isFalse);
-        advanceWood(m, 1.6);
-        expect(m.buildProgress, stage / 8);
-      }
-      expect(m.won, isTrue);
-      expect(m.inventory, availableWood - GatheringModel.arkWoodRequired);
-    },
-  );
   testWidgets(
     'WASD moves Noah, primary click swings, touch hold moves and pause clears input',
     (tester) async {
@@ -217,6 +236,27 @@ void main() {
       expect(play.isMounted, isTrue);
       game.pauseEngine();
       game.update(1.3);
+      expect(play.model.elapsed, 0);
+      for (final viewport in [
+        const Size(1200, 760),
+        const Size(568, 320),
+        const Size(320, 568),
+      ]) {
+        tester.view.physicalSize = viewport;
+        await tester.pump();
+        expect(play.beginButton.bottom, lessThan(viewport.height));
+        await capturePreview(
+          tester,
+          game,
+          key,
+          'gathering-script-${viewport.width.toInt()}',
+        );
+      }
+      tester.view.physicalSize = const Size(1200, 760);
+      await tester.pump();
+      await tester.tapAt(play.beginButton.center);
+      expect(play.scriptIntro, isFalse);
+      expect(play.intro, isTrue);
       await tester.tapAt(play.beginButton.center);
       await capturePreview(tester, game, key, 'manual-wood-start');
       for (final entry in [

@@ -68,8 +68,7 @@ class GardenEnding extends PositionComponent with TapCallbacks {
   bool get canEnterVillage =>
       onVillageTransition != null &&
       !_villageOpened &&
-      noah.elapsed >=
-          NoahTransitionTiming.houseStart + NoahTransitionTiming.houseFade + 3;
+      noah.elapsed >= NoahTransitionTiming.familyReady;
   final noah = NoahArrival();
   final backdrop = SerpentEncounter(alreadyArrived: true, storyComplete: true);
   final card = GenesisJudgmentCard();

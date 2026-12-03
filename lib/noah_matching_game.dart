@@ -3,18 +3,19 @@ import 'dart:math' as math;
 
 import 'package:flame/components.dart';
 import 'package:flame/events.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide PointerMoveEvent;
 import 'package:flutter/services.dart';
 
 import 'gathering_art.dart';
 import 'genesis_music.dart';
 import 'keyed_art.dart';
+import 'minigame_script.dart';
 import 'noah_matching_model.dart';
 import 'sword_sound.dart';
 
 /// A second matching game: watch Noah point, then choose one of three cards.
 class NoahMatchingGame extends PositionComponent
-    with TapCallbacks, KeyboardHandler {
+    with TapCallbacks, KeyboardHandler, HoverCallbacks {
   NoahMatchingGame({
     NoahMatchingModel? model,
     SwordSound? music,
@@ -44,6 +45,76 @@ class NoahMatchingGame extends PositionComponent
       _disposed = false,
       _playing = false;
   double _entry = 0;
+  bool intro = true;
+  int _hoveredCard = -1;
+  int get hoveredCard =>
+      !intro &&
+          !paused &&
+          !_backgrounded &&
+          !_disposed &&
+          model.phase == NoahMatchPhase.choosing
+      ? _hoveredCard
+      : -1;
+  String? get hoveredFact =>
+      hoveredCard < 0 ? null : model.cards[hoveredCard].species.funFact;
+
+  @override
+  void onPointerMove(PointerMoveEvent event) {
+    super.onPointerMove(event);
+    _hoveredCard = -1;
+    for (var i = 0; i < model.cards.length; i++) {
+      if (cardBounds(i).contains(event.localPosition.toOffset())) {
+        _hoveredCard = i;
+        break;
+      }
+    }
+  }
+
+  @override
+  void onHoverExit() => _hoveredCard = -1;
+  @override
+  void onHoverCancel() => _hoveredCard = -1;
+
+  Rect? get factBounds {
+    if (hoveredCard < 0) return null;
+    final width = math.min(340.0, size.x - 24);
+    final card = cardBounds(hoveredCard);
+    return Rect.fromLTWH(
+      (card.center.dx - width / 2).clamp(12.0, size.x - width - 12),
+      stage.bottom - 124,
+      width,
+      112,
+    );
+  }
+
+  double _maxAspect(NoahAnimalCard animal) =>
+      _frames[animal.species.index][animal.sex]
+          .map((s) => s.srcSize.x / s.srcSize.y)
+          .reduce(math.max);
+  double get animalHeight {
+    final aspect = math.max(
+      _maxAspect(model.animal),
+      _maxAspect(model.partner),
+    );
+    return math.min(
+      stage.height * [.29, .50, .65, .32, .26, .22][model.animal.species.index],
+      size.x * .31 / aspect,
+    );
+  }
+
+  double get pairClearance => math.max(18, size.x * .035);
+  double animalWidth(NoahAnimalCard animal) =>
+      animalHeight * _maxAspect(animal);
+  double get pairSpacing =>
+      (animalWidth(model.animal) + animalWidth(model.partner)) / 2 +
+      pairClearance;
+  double get pairStopX => math.max(
+    size.x * .27,
+    12 + animalHeight * _maxAspect(model.partner) / 2 + pairSpacing,
+  );
+  double get departureEndX =>
+      size.x + pairSpacing + animalHeight * _maxAspect(model.partner) / 2 + 16;
+  Rect get introButton => MinigameScript.button(size.toSize());
   static const ink = Color(0xFF26362C),
       cream = Color(0xFFF4D79E),
       gold = Color(0xFFE6B85F);
@@ -141,6 +212,7 @@ class NoahMatchingGame extends PositionComponent
   }
 
   void pauseAudio() {
+    _hoveredCard = -1;
     _backgrounded = true;
     _stopMusic();
   }
@@ -168,8 +240,10 @@ class NoahMatchingGame extends PositionComponent
   }
 
   void restart() {
+    _hoveredCard = -1;
     model = NoahMatchingModel();
     _entry = 0;
+    intro = true;
     paused = false;
     unawaited(errorSound.stop());
     _playMusic();
@@ -179,11 +253,12 @@ class NoahMatchingGame extends PositionComponent
   void update(double dt) {
     if (_disposed || _backgrounded || paused) return;
     _entry += math.min(dt, .25);
-    model.update(dt);
+    if (!intro) model.update(dt);
+    if (model.phase != NoahMatchPhase.choosing) _hoveredCard = -1;
   }
 
   void choose(int index) {
-    if (_disposed || _backgrounded || paused) return;
+    if (_disposed || _backgrounded || paused || intro) return;
     if (model.choose(index) == NoahCardResult.wrong) {
       unawaited(errorSound.play());
     }
@@ -191,6 +266,10 @@ class NoahMatchingGame extends PositionComponent
 
   void tapAt(Offset p) {
     if (_disposed || _backgrounded) return;
+    if (intro) {
+      if (introButton.contains(p)) intro = false;
+      return;
+    }
     if (paused) {
       if (resumeButton.contains(p)) {
         paused = false;
@@ -199,6 +278,7 @@ class NoahMatchingGame extends PositionComponent
       return;
     }
     if (pauseButton.contains(p)) {
+      _hoveredCard = -1;
       paused = true;
       _stopMusic();
       return;
@@ -220,6 +300,10 @@ class NoahMatchingGame extends PositionComponent
   @override
   bool onKeyEvent(KeyEvent event, Set<LogicalKeyboardKey> keysPressed) {
     if (_disposed || _backgrounded || event is! KeyDownEvent) return true;
+    if (intro) {
+      if (event.logicalKey == LogicalKeyboardKey.enter) intro = false;
+      return false;
+    }
     final keys = [
       LogicalKeyboardKey.digit1,
       LogicalKeyboardKey.digit2,
@@ -299,6 +383,43 @@ class NoahMatchingGame extends PositionComponent
     return frames[walking ? (model.elapsed / .17).floor() % frames.length : 0];
   }
 
+  double _boardingOpacity(NoahAnimalCard animal, double x) {
+    final halfWidth = animalHeight * _maxAspect(animal) / 2;
+    return ((size.x + halfWidth - x) / math.max(1.0, halfWidth)).clamp(
+      0.0,
+      1.0,
+    );
+  }
+
+  void _drawFact(Canvas canvas) {
+    final box = factBounds;
+    if (box == null) return;
+    final species = model.cards[hoveredCard].species;
+    _panel(canvas, box, cream);
+    _text(
+      canvas,
+      'FUN FACT / ${species.label.toUpperCase()}',
+      Rect.fromLTWH(box.left + 12, box.top + 12, box.width - 24, 24),
+      15,
+      ink,
+    );
+    _text(
+      canvas,
+      species.funFact,
+      Rect.fromLTWH(box.left + 14, box.top + 39, box.width - 28, 64),
+      18,
+      ink,
+      center: false,
+    );
+    canvas.drawRect(
+      cardBounds(hoveredCard).inflate(2),
+      Paint()
+        ..color = gold
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+  }
+
   void _animal(
     Canvas canvas,
     NoahAnimalCard animal,
@@ -355,7 +476,7 @@ class NoahMatchingGame extends PositionComponent
         .clamp(size.x * (size.x < 450 ? .64 : .51), size.x * .66)
         .toDouble();
     final noahHeight = math.min(stage.height * .49, size.x * .40);
-    final stopX = math.min(size.x * .27, noahX - size.x * .24);
+    final stopX = pairStopX;
     var animalX = stopX, animalY = floor;
     var walking = false, opacity = 1.0;
     if (model.phase == NoahMatchPhase.entering) {
@@ -372,12 +493,12 @@ class NoahMatchingGame extends PositionComponent
         0.0,
         1.0,
       );
-      animalX = stopX + (size.x * 1.18 - stopX) * t;
+      animalX = stopX + (departureEndX - stopX) * t;
       final climb = ((animalX - rampStart) / math.max(1, rampEnd - rampStart))
           .clamp(0.0, 1.0);
       animalY = floor + (rampTop - floor) * climb;
       walking = true;
-      opacity = (1 - (t - .88) / .12).clamp(0.0, 1.0);
+      opacity = _boardingOpacity(model.animal, animalX);
     }
     canvas.save();
     canvas.clipRect(stage);
@@ -404,12 +525,36 @@ class NoahMatchingGame extends PositionComponent
       overridePaint: Paint()..filterQuality = FilterQuality.none,
     );
     canvas.restore();
-    if (!model.complete) {
-      final h = math.min(
-        stage.height *
-            [.29, .34, .43, .32, .26, .22][model.animal.species.index],
-        size.x * (size.x < 450 ? .27 : .31),
-      );
+    if (!model.complete && !intro) {
+      final h = animalHeight;
+      if (model.partnerVisible) {
+        final gap = pairSpacing;
+        var partnerX = animalX - gap;
+        var partnerY = floor;
+        if (model.phase == NoahMatchPhase.matched) {
+          partnerX =
+              -size.x * .2 +
+              (stopX - gap + size.x * .2) *
+                  Curves.easeOutCubic.transform(model.partnerArrivalProgress);
+        } else {
+          final climb =
+              ((partnerX - rampStart) / math.max(1, rampEnd - rampStart)).clamp(
+                0.0,
+                1.0,
+              );
+          partnerY = floor + (rampTop - floor) * climb;
+        }
+        _animal(
+          canvas,
+          model.partner,
+          Offset(partnerX, partnerY),
+          h,
+          walking: true,
+          opacity: model.phase == NoahMatchPhase.departing
+              ? _boardingOpacity(model.partner, partnerX)
+              : 1,
+        );
+      }
       canvas.drawOval(
         Rect.fromCenter(
           center: Offset(animalX, animalY),
@@ -468,6 +613,15 @@ class NoahMatchingGame extends PositionComponent
     canvas.drawRect(pauseButton, Paint()..color = const Color(0xDC26362C));
     _text(canvas, 'PAUSE', pauseButton.translate(0, 6), 14, cream);
     _drawer(canvas);
+    _drawFact(canvas);
+    if (intro) {
+      MinigameScript.render(
+        canvas,
+        size.toSize(),
+        MinigameScript.matching,
+        reference: MinigameScript.matchingReference,
+      );
+    }
     if (paused) {
       canvas.drawRect(
         Offset.zero & size.toSize(),

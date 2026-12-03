@@ -24,7 +24,7 @@ class GatheringModel {
       repairDuration = 2.0,
       swingDuration = .55,
       impactTime = .24;
-  static const bridgeCost = 2, arkWoodRequired = 8;
+  static const bridgeCost = 2, arkWoodRequired = 8, carryCapacity = 4;
   static const rocks = <GatheringCell>{
     (14, 2),
     (14, 3),
@@ -44,13 +44,6 @@ class GatheringModel {
       (5, 10),
       (7, 2),
       (6, 8),
-      // Enough reachable timber for both the Ark and bridge, in either order.
-      (1, 9),
-      (2, 11),
-      (4, 6),
-      (6, 11),
-      (7, 4),
-      (1, 7),
       (10, 2),
       (16, 2),
       (11, 7),
@@ -77,6 +70,9 @@ class GatheringModel {
       wood.where((w) => w.state == WoodState.collected).length;
   int get totalWood => wood.length;
   bool get carrying => inventory > 0;
+  int get remainingLeftWood => wood
+      .where((w) => w.cell.$1 < bridge.$1 && w.state == WoodState.available)
+      .length;
   bool get won => phase == GatheringPhase.complete;
   double get repairProgress => bridgeRepaired
       ? 1
@@ -142,6 +138,10 @@ class GatheringModel {
       message = 'Bridge repair needs 2 wood. Chop wood on this bank first.';
     } else if ((targetX >= 0 && targetX < 6 && targetY >= 0 && targetY < 5.8) ||
         distance(targetX, targetY, 6.5, 5.5) < .8) {
+      if (!bridgeRepaired && inventory + remainingLeftWood <= bridgeCost) {
+        message = 'Repair the bridge first!';
+        return false;
+      }
       if (inventory > 0 && arkWood < arkWoodRequired) {
         inventory--;
         arkWood++;
@@ -177,6 +177,10 @@ class GatheringModel {
     if (candidates.isNotEmpty &&
         _near(candidates.first.x, candidates.first.y) &&
         _clearTo(candidates.first.x, candidates.first.y)) {
+      if (inventory >= carryCapacity) {
+        message = 'Bag full! Use wood at the Ark or repair the bridge.';
+        return false;
+      }
       _strikeTarget = candidates.first;
       message = 'Chopping wood...';
     }
@@ -245,6 +249,7 @@ class GatheringModel {
             final pile = _strikeTarget;
             if (pile != null &&
                 pile.state == WoodState.available &&
+                inventory < carryCapacity &&
                 _near(pile.x, pile.y) &&
                 _clearTo(pile.x, pile.y)) {
               pile.state = WoodState.collected;

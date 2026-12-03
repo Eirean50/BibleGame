@@ -16,20 +16,45 @@ const noahCallingVerse =
     'And God said to Noah, "I have determined to make an end of all flesh, for the earth is filled with violence because of them; now I am going to destroy them along with the earth.';
 
 class NoahCalling extends NarratedScene {
-  NoahCalling({SwordSound? choir, NoahMusic? music, this.onContinue})
-    : music = music ?? NoahMusic(sound: choir),
-      _ownsMusic = music == null,
-      super(
-        script: const [noahCallingVerse],
-        onFinished: onContinue ?? () {},
-        heading: 'GENESIS / GOD SPEAKS TO NOAH',
-        endHint: 'TAP TO CONTINUE >',
-      );
+  NoahCalling({
+    SwordSound? choir,
+    NoahMusic? music,
+    this.onContinue,
+    this.onPrepareNext,
+  }) : music = music ?? NoahMusic(sound: choir),
+       _ownsMusic = music == null,
+       super(
+         script: const [noahCallingVerse],
+         onFinished: onContinue ?? () {},
+         heading: 'GENESIS / GOD SPEAKS TO NOAH',
+         endHint: 'TAP TO CONTINUE >',
+       );
 
   static const choirAsset = NoahMusic.asset;
   final NoahMusic music;
   final bool _ownsMusic;
   final VoidCallback? onContinue;
+  final VoidCallback? onPrepareNext;
+  static const departureDuration = 2.5;
+  bool _departing = false, _departed = false;
+  double _departureTime = 0;
+  double get departureOpacity {
+    final t = (_departureTime / departureDuration).clamp(0.0, 1.0);
+    return t * t * (3 - 2 * t);
+  }
+
+  @override
+  bool get canAdvance => !_departing;
+
+  @override
+  void finishCutscene() {
+    if (onContinue == null || isTyping || !isNarrationVisible || _departing) {
+      return;
+    }
+    _departing = true;
+    onPrepareNext?.call();
+  }
+
   bool _audioPaused = false;
   bool _audioDisposed = false;
 
@@ -43,10 +68,18 @@ class NoahCalling extends NarratedScene {
   void updateTree(double dt) {
     super.updateTree(dt);
     _playChoirIfReady();
+    if (_departing && !_departed && !_audioPaused && !_audioDisposed) {
+      _departureTime += math.max(0, dt);
+      music.setGain(1 - departureOpacity);
+      if (_departureTime >= departureDuration) {
+        _departed = true;
+        onContinue?.call();
+      }
+    }
   }
 
   void _playChoirIfReady() {
-    if (!_audioPaused && !_audioDisposed) {
+    if (!_audioPaused && !_audioDisposed && !_departed) {
       music.start();
     }
   }
@@ -91,6 +124,12 @@ class NoahCalling extends NarratedScene {
   @override
   void renderTree(Canvas canvas) {
     super.renderTree(canvas);
+    if (departureOpacity > 0) {
+      canvas.drawRect(
+        Offset.zero & size.toSize(),
+        Paint()..color = Color.fromRGBO(0, 0, 0, departureOpacity),
+      );
+    }
     if (backdrop.elapsed < NoahCallingBackdrop.fadeDuration) {
       canvas.drawRect(
         Offset.zero & size.toSize(),

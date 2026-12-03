@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:itlective/gathering_game.dart';
 import 'package:itlective/animal_species.dart';
@@ -83,7 +84,7 @@ void main() {
         expect(model.message, 'Animal matched!');
         expect(model.pointsRight, isTrue);
         expect(model.choose(model.correctIndex), NoahCardResult.ignored);
-        advance(model, 4.8);
+        advance(model, 5.9);
       }
       expect(seen.length, 6);
       expect(model.complete, isTrue);
@@ -117,6 +118,16 @@ void main() {
     expect(model.animal, same(animal));
     expect(model.choose(wrong), NoahCardResult.ignored);
     expect(model.choose(model.correctIndex), NoahCardResult.correct);
+    expect(model.partnerVisible, isTrue);
+    expect(model.partner.species, animal.species);
+    expect(model.partner.sex, isNot(animal.sex));
+    advance(model, 1.3);
+    expect(model.phase, NoahMatchPhase.matched);
+    expect(model.partnerArrivalProgress, closeTo(.5, .01));
+    advance(model, 1.4);
+    expect(model.phase, NoahMatchPhase.departing);
+    expect(model.partnerArrivalProgress, 1);
+    expect(model.partnerVisible, isTrue);
   });
   testWidgets(
     'Arrival, Noah gestures, three cards, retry, responsive controls and audio cleanup',
@@ -142,6 +153,32 @@ void main() {
       );
       await mountGame(tester, game, () => scene.isMounted);
       expect(music.plays, 1);
+      game.update(.25);
+      expect(scene.model.elapsed, 0);
+      scene.choose(scene.model.correctIndex);
+      expect(scene.model.matchedCount, 0);
+      for (final viewport in [
+        const Size(1200, 760),
+        const Size(568, 320),
+        const Size(320, 568),
+      ]) {
+        tester.view.physicalSize = viewport;
+        await tester.pump();
+        for (var i = 0; i < 4; i++) {
+          game.update(.25);
+        }
+        expect(scene.model.elapsed, 0);
+        await capturePreview(
+          tester,
+          game,
+          key,
+          'matching-script-${viewport.width.toInt()}',
+        );
+      }
+      tester.view.physicalSize = const Size(1200, 760);
+      await tester.pump();
+      await tester.tapAt(scene.introButton.center);
+      expect(scene.intro, isFalse);
       for (var i = 0; i < 55; i++) {
         game.update(.025);
       }
@@ -155,6 +192,8 @@ void main() {
       while (!scene.model.canChoose) {
         game.update(.025);
       }
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
       for (final viewport in [
         const Size(1200, 760),
         const Size(568, 320),
@@ -169,7 +208,25 @@ void main() {
             scene.cardBounds(i).bottom,
             lessThanOrEqualTo(viewport.height),
           );
+          await mouse.moveTo(scene.cardBounds(i).center);
+          await tester.pump();
+          expect(scene.hoveredCard, i);
+          expect(scene.hoveredFact, scene.model.cards[i].species.funFact);
+          expect(scene.factBounds!.left, greaterThanOrEqualTo(0));
+          expect(scene.factBounds!.right, lessThanOrEqualTo(viewport.width));
+          expect(scene.factBounds!.top, greaterThanOrEqualTo(0));
+          expect(scene.factBounds!.bottom, lessThan(scene.cardBounds(i).top));
+          expect(scene.model.matchedCount, 0);
         }
+        await capturePreview(
+          tester,
+          game,
+          key,
+          'noah-fun-fact-${viewport.width.toInt()}',
+        );
+        await mouse.moveTo(const Offset(2, 2));
+        await tester.pump();
+        expect(scene.hoveredFact, isNull);
         await capturePreview(
           tester,
           game,
@@ -179,6 +236,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       final wrong = (scene.model.correctIndex + 1) % 3;
+      await mouse.removePointer();
       await tester.tapAt(scene.cardBounds(wrong).center);
       expect(buzz.plays, 1);
       expect(scene.model.matchedCount, 0);
@@ -205,6 +263,10 @@ void main() {
       expect(scene.model.message, 'Animal matched!');
       expect(scene.model.pointsRight, isTrue);
       await capturePreview(tester, game, key, 'noah-match-correct');
+      for (var i = 0; i < 52; i++) {
+        game.update(.025);
+      }
+      await capturePreview(tester, game, key, 'noah-match-partner-arrival');
       while (scene.model.phase != NoahMatchPhase.departing) {
         game.update(.025);
       }
@@ -222,6 +284,59 @@ void main() {
       await tester.tapAt(scene.replayButton.center);
       expect(scene.model.matchedCount, 0);
       expect(scene.model.phase, NoahMatchPhase.entering);
+      for (var i = 0; i < 4; i++) {
+        game.update(.25); // Complete the replay fade before inspecting pairs.
+      }
+      // Every species keeps a visible gap using the widest frame of either sex.
+      final heights = <GatheringSpecies, double>{};
+      for (final viewport in [
+        const Size(1200, 760),
+        const Size(320, 568),
+        const Size(568, 320),
+      ]) {
+        tester.view.physicalSize = viewport;
+        await tester.pump();
+        for (final species in GatheringSpecies.values) {
+          for (var seed = 0; seed < 1000; seed++) {
+            scene.model = NoahMatchingModel(random: Random(seed));
+            if (scene.model.animal.species == species) break;
+          }
+          expect(scene.model.animal.species, species);
+          scene.intro = false;
+          advance(scene.model, 4.2);
+          scene.choose(scene.model.correctIndex);
+          advance(scene.model, NoahMatchingModel.matchedDuration + .05);
+          final leadWidth = scene.animalWidth(scene.model.animal);
+          final tailWidth = scene.animalWidth(scene.model.partner);
+          final frontLeft = scene.pairStopX - leadWidth / 2;
+          final backRight = scene.pairStopX - scene.pairSpacing + tailWidth / 2;
+          expect(frontLeft - backRight, closeTo(scene.pairClearance, .001));
+          expect(
+            scene.pairStopX - scene.pairSpacing - tailWidth / 2,
+            greaterThanOrEqualTo(0),
+          );
+          expect(scene.pairStopX + leadWidth / 2, lessThan(viewport.width));
+          expect(
+            scene.departureEndX - scene.pairSpacing - tailWidth / 2,
+            greaterThan(viewport.width),
+          );
+          if (viewport.width == 1200) heights[species] = scene.animalHeight;
+          await capturePreview(
+            tester,
+            game,
+            key,
+            'noah-pair-${species.name}-${viewport.width.toInt()}',
+          );
+        }
+      }
+      expect(
+        heights[GatheringSpecies.elephants]!,
+        greaterThan(heights[GatheringSpecies.lions]!),
+      );
+      expect(
+        heights[GatheringSpecies.giraffes]!,
+        greaterThan(heights[GatheringSpecies.elephants]!),
+      );
       scene.disposeScene();
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 200));
@@ -262,6 +377,8 @@ void main() {
     expect(game.router.currentRoute.name, 'noahMatching');
     expect(game.descendants().whereType<NoahMatchingGame>().length, 1);
     final scene = game.descendants().whereType<NoahMatchingGame>().single;
+    expect(scene.intro, isTrue);
+    scene.tapAt(scene.introButton.center);
     game.lifecycleStateChange(AppLifecycleState.paused);
     final elapsed = scene.model.elapsed;
     game.update(.2);

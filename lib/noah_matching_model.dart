@@ -35,7 +35,15 @@ class NoahMatchingModel {
   final rejected = <int>{};
   static const roundCount = 6;
   static const entranceDuration = 2.6, pointingDuration = .65;
-  static const matchedDuration = 1.5, departureDuration = 3.2;
+  static const matchedDuration = 2.6, departureDuration = 3.2;
+  NoahAnimalCard get partner => cards[correctIndex];
+  bool get partnerVisible =>
+      phase == NoahMatchPhase.matched || phase == NoahMatchPhase.departing;
+  double get partnerArrivalProgress => phase == NoahMatchPhase.matched
+      ? (phaseTime / matchedDuration).clamp(0.0, 1.0)
+      : phase == NoahMatchPhase.departing
+      ? 1
+      : 0;
   bool get complete => phase == NoahMatchPhase.complete;
   bool get pointsRight =>
       phase == NoahMatchPhase.matched ||

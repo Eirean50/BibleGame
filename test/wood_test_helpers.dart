@@ -49,10 +49,7 @@ void finishWoodGame(GatheringModel model) {
   for (final pile
       in model.wood.where((w) => w.state == WoodState.available).toList()) {
     chopWood(model, pile);
-  }
-  walkWood(model, GatheringModel.worksite);
-  for (var i = 0; i < 8; i++) {
-    model.interact(6.5, 5.5);
+    model.interact(3.2, 2.5);
     advanceWood(model, 3.1);
   }
 }

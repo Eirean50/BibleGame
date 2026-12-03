@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'gathering_model.dart';
 import 'genesis_music.dart';
 import 'keyed_art.dart';
+import 'minigame_script.dart';
 import 'sword_sound.dart';
 
 /// Collect timber and construct the Ark before Noah's animal-card game.
@@ -29,6 +30,7 @@ class GatheringGame extends PositionComponent
   double _walkTime = 0;
   Sprite? _noah;
   bool intro = true, paused = false;
+  bool scriptIntro = true;
   bool _backgrounded = false, _musicPlaying = false, _disposed = false;
   double _time = 0, _victoryTime = 0, _viewX = 10, _viewY = 6;
   Set<LogicalKeyboardKey> _keys = {};
@@ -83,11 +85,13 @@ class GatheringGame extends PositionComponent
     Offset(0, 1),
     Offset(1, 0),
   ];
-  Rect get beginButton => Rect.fromCenter(
-    center: Offset(size.x / 2, size.y / 2 + 69),
-    width: math.min(260, size.x - 64),
-    height: 46,
-  );
+  Rect get beginButton => intro && scriptIntro
+      ? MinigameScript.button(size.toSize())
+      : Rect.fromCenter(
+          center: Offset(size.x / 2, size.y / 2 + 69),
+          width: math.min(260, size.x - 64),
+          height: 46,
+        );
 
   @override
   Future<void> onLoad() async {
@@ -161,6 +165,7 @@ class GatheringGame extends PositionComponent
   }
 
   void begin() {
+    scriptIntro = false;
     intro = false;
     paused = false;
     _viewX = model.x;
@@ -278,6 +283,10 @@ class GatheringGame extends PositionComponent
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.enter &&
         (intro || paused || model.won)) {
+      if (intro && scriptIntro) {
+        scriptIntro = false;
+        return false;
+      }
       model.won ? _finish() : begin();
       return false;
     }
@@ -333,6 +342,10 @@ class GatheringGame extends PositionComponent
     if (_disposed || _backgrounded) return;
     if (intro || paused || model.won) {
       if (beginButton.contains(p)) {
+        if (intro && scriptIntro) {
+          scriptIntro = false;
+          return;
+        }
         model.won ? _finish() : begin();
       }
       return;
@@ -774,7 +787,7 @@ class GatheringGame extends PositionComponent
     );
     _text(
       canvas,
-      'Bag: ${model.inventory}   Ark: ${(model.buildProgress * 100).floor()}%',
+      'Bag: ${model.inventory}/${GatheringModel.carryCapacity}   Ark: ${(model.buildProgress * 100).floor()}%',
       const Offset(12, 39),
       tall ? 14 : 18,
       gold,
@@ -812,6 +825,15 @@ class GatheringGame extends PositionComponent
   }
 
   void _dialog(Canvas canvas) {
+    if (intro && scriptIntro) {
+      MinigameScript.render(
+        canvas,
+        size.toSize(),
+        MinigameScript.gathering,
+        reference: MinigameScript.gatheringReference,
+      );
+      return;
+    }
     canvas.drawRect(
       Offset.zero & size.toSize(),
       Paint()..color = const Color(0xCC0D2223),
@@ -833,7 +855,7 @@ class GatheringGame extends PositionComponent
         ? 'The Ark is built!\n${onContinue == null ? 'All eight loads of wood have been used.' : 'Next: help Noah choose each animal\'s matching card.'}'
         : paused
         ? 'Noah will wait for you.'
-        : 'WASD / buttons: move Noah.\nLeft click nearby wood to chop.\nRepair the bridge with 2 wood.\nLeft click the Ark site: 1 wood per build stage.';
+        : 'WASD / buttons: move Noah.\nLeft click wood to chop. Carry up to 4 wood.\nSave the last 2 wood to repair the bridge.\nLeft click the Ark site: 1 wood per build stage.';
     _text(
       canvas,
       title,
